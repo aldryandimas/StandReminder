@@ -6,7 +6,10 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
-    sources: [StandReminder]
+    sources:
+      - StandReminder
+      - path: ../translations # the language files shared with macOS and Android
+        type: folder
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.standreminder.ios

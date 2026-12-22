@@ -11,17 +11,16 @@ let calendar: Calendar = {
     return calendar
 }()
 
-func makeFormatter(_ format: String) -> DateFormatter {
+func makeFormatter(_ format: String, localeCode: String = "en_US") -> DateFormatter {
     let formatter = DateFormatter()
     formatter.calendar = calendar
     formatter.timeZone = zone
-    formatter.locale = Locale(identifier: "en_US")
+    formatter.locale = Locale(identifier: localeCode)
     formatter.dateFormat = format
     return formatter
 }
 
 let dayKeyFormatter = makeFormatter("yyyy-MM-dd")
-let dayFormatter = makeFormatter("EEE d MMM")
 let clockFormatter = makeFormatter("HH:mm")
 
 struct Slot {
@@ -35,6 +34,7 @@ final class Settings: ObservableObject {
     private let defaults = UserDefaults.standard
 
     @Published var paused: Bool { didSet { defaults.set(paused, forKey: "paused") } }
+    @Published var language: String { didSet { defaults.set(language, forKey: "language") } } // "system" or a language code
     @Published var startHour: Int { didSet { defaults.set(startHour, forKey: "startHour") } }
     @Published var endHour: Int { didSet { defaults.set(endHour, forKey: "endHour") } }
     // Leave/holidays: "yyyy-MM-dd|yyyy-MM-dd" (inclusive).
@@ -42,6 +42,7 @@ final class Settings: ObservableObject {
 
     init() {
         paused = defaults.bool(forKey: "paused")
+        language = defaults.string(forKey: "language") ?? "system"
         startHour = defaults.object(forKey: "startHour") as? Int ?? 9
         endHour = defaults.object(forKey: "endHour") as? Int ?? 17
         leaves = defaults.stringArray(forKey: "leaves") ?? []
@@ -76,17 +77,22 @@ func upcomingSlots(_ settings: Settings, after now: Date, count: Int) -> [Slot] 
 }
 
 func statusText(_ settings: Settings, _ now: Date) -> String {
-    if settings.paused { return "Paused" }
-    if !isActiveDay(settings, now) { return "Day off today" }
+    if settings.paused { return t("status_paused") }
+    if !isActiveDay(settings, now) { return t("status_day_off") }
     let hour = calendar.component(.hour, from: now)
     let minute = calendar.component(.minute, from: now)
     let minuteOfDay = hour * 60 + minute
     if minuteOfDay < settings.startHour * 60 + 5 || minuteOfDay >= settings.endHour * 60 + 15 {
-        return "Outside work hours"
+        return t("status_outside_hours")
     }
-    return minute >= 5 && minute < 15 ? "Standing now" : "Sitting now"
+    return minute >= 5 && minute < 15 ? t("status_standing") : t("status_sitting")
+}
+
+/// The weekday and date, with day and month names in the chosen language.
+func dayText(_ date: Date) -> String {
+    return makeFormatter("EEE d MMM", localeCode: localizer.current.code).string(from: date)
 }
 
 func slotText(_ slot: Slot) -> String {
-    return "\(slot.kind) · \(dayFormatter.string(from: slot.time)), \(clockFormatter.string(from: slot.time))"
+    return t("slot_line", ["kind": t("kind_" + slot.kind), "date": dayText(slot.time), "time": clockFormatter.string(from: slot.time)])
 }

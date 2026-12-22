@@ -2,6 +2,117 @@
 // Stand at minute :05, sit at minute :15, Monday-Friday, outside leave. Click the icon for details.
 import Cocoa
 import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - Localization
+// Texts live in JSON files in the translations folder (see translations/en-US.json).
+// The built-in languages are copied into the app bundle. Users can import more languages.
+// ios/StandReminder/Localization.swift has a copy of this code.
+
+struct Language {
+    let code: String // the "_locale" value, for example "de" or "zh-Hans"
+    let name: String // shown in the language menu
+    let fallback: String // used for keys this language does not have
+    let strings: [String: String]
+}
+
+let emptyLanguage = Language(code: "en-US", name: "English (US)", fallback: "en-US", strings: [:])
+
+let customLanguageFolder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    .appendingPathComponent("StandReminder/translations")
+
+func readLanguage(from url: URL) -> Language? {
+    guard let data = try? Data(contentsOf: url),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let name = json["_name"] as? String,
+          let code = json["_locale"] as? String else { return nil }
+    // The code becomes a file name, so only allow letters, digits and dashes.
+    if code.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) == nil { return nil }
+    var strings: [String: String] = [:]
+    for (key, value) in json {
+        if let text = value as? String { strings[key] = text }
+    }
+    return Language(code: code, name: name, fallback: json["_fallback"] as? String ?? "en-US", strings: strings)
+}
+
+final class Localizer {
+    let builtInOrder = ["en-US", "en-GB", "id", "zh-Hans", "ru", "de"]
+    var languages: [Language] = []
+
+    init() { reload() }
+
+    /// Reads the bundled languages, then the imported ones (an imported file replaces a bundled one with the same code).
+    func reload() {
+        var folders: [URL] = []
+        if let bundled = Bundle.main.resourceURL { folders.append(bundled.appendingPathComponent("translations")) }
+        folders.append(customLanguageFolder)
+
+        var byCode: [String: Language] = [:]
+        for folder in folders {
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for file in files where file.pathExtension == "json" {
+                if let language = readLanguage(from: file) { byCode[language.code] = language }
+            }
+        }
+        let builtIn = builtInOrder.compactMap { byCode[$0] }
+        let imported = byCode.values.filter { !builtInOrder.contains($0.code) }.sorted { $0.name < $1.name }
+        languages = builtIn + imported
+    }
+
+    /// "system" follows the Mac's language list, anything else is a language code.
+    var setting: String {
+        get { UserDefaults.standard.string(forKey: "language") ?? "system" }
+        set { UserDefaults.standard.set(newValue, forKey: "language") }
+    }
+
+    func language(withCode code: String) -> Language? {
+        return languages.first { $0.code == code }
+    }
+
+    var current: Language {
+        if setting != "system", let chosen = language(withCode: setting) { return chosen }
+        return languageForSystem()
+    }
+
+    func languageForSystem() -> Language {
+        for tag in Locale.preferredLanguages {
+            if let match = languageMatching(tag) { return match }
+        }
+        return language(withCode: "en-US") ?? languages.first ?? emptyLanguage
+    }
+
+    /// "de-DE" matches "de", "en-GB" matches "en-GB", "en-AU" matches the first English language.
+    func languageMatching(_ tag: String) -> Language? {
+        let lowered = tag.lowercased()
+        for language in languages {
+            let code = language.code.lowercased()
+            if lowered == code || lowered.hasPrefix(code + "-") { return language }
+        }
+        let base = lowered.split(separator: "-").first
+        return languages.first { $0.code.lowercased().split(separator: "-").first == base }
+    }
+
+    func text(_ key: String, _ values: [String: String] = [:]) -> String {
+        var result = lookUp(key)
+        for (name, value) in values {
+            result = result.replacingOccurrences(of: "{\(name)}", with: value)
+        }
+        return result
+    }
+
+    private func lookUp(_ key: String) -> String {
+        let chosen = current
+        if let found = chosen.strings[key] { return found }
+        if let found = language(withCode: chosen.fallback)?.strings[key] { return found }
+        return language(withCode: "en-US")?.strings[key] ?? key
+    }
+}
+
+let localizer = Localizer()
+
+func t(_ key: String, _ values: [String: String] = [:]) -> String {
+    return localizer.text(key, values)
+}
 
 // Initial values only. Once changed in the app, the values saved in UserDefaults are used instead.
 // Leave/holidays: "yyyy-MM-dd|yyyy-MM-dd" (inclusive).
@@ -129,8 +240,8 @@ struct PopoverView: View {
         VStack(spacing: 16) {
             header(snapshot)
             RingView(snapshot: snapshot)
-            InfoCard(symbol: "arrow.right.circle.fill", title: "Next", detail: snapshot.nextText, tint: snapshot.colors[0])
-            InfoCard(symbol: "forward.end.circle.fill", title: "After that", detail: snapshot.afterText, tint: snapshot.colors[1])
+            InfoCard(symbol: "arrow.right.circle.fill", title: t("label_next"), detail: snapshot.nextText, tint: snapshot.colors[0])
+            InfoCard(symbol: "forward.end.circle.fill", title: t("label_after"), detail: snapshot.afterText, tint: snapshot.colors[1])
             scheduleRow(snapshot)
             leaveSection(snapshot)
             footer(snapshot)
@@ -164,22 +275,22 @@ struct PopoverView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.7))
             Spacer()
-            IconButton(symbol: "slider.horizontal.3", help: "Set work hours") { app.closePopoverThen { app.editWorkHours() } }
+            IconButton(symbol: "slider.horizontal.3", help: t("set_work_hours")) { app.closePopoverThen { app.editWorkHours() } }
         }
     }
 
     func leaveSection(_ snapshot: Snapshot) -> some View {
         VStack(spacing: 8) {
             HStack {
-                Text("LEAVE / HOLIDAYS")
+                Text(t("leave_title").uppercased())
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1.2)
                     .foregroundStyle(.white.opacity(0.45))
                 Spacer()
-                IconButton(symbol: "plus", help: "Add leave / holiday") { app.closePopoverThen { app.addLeave() } }
+                IconButton(symbol: "plus", help: t("add_leave")) { app.closePopoverThen { app.addLeave() } }
             }
             if snapshot.leaves.isEmpty {
-                Text("None yet")
+                Text(t("leave_none"))
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,7 +306,7 @@ struct PopoverView: View {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.35))
                     }
                     .buttonStyle(.plain)
-                    .help("Delete")
+                    .help(t("delete"))
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
@@ -209,7 +320,7 @@ struct PopoverView: View {
             Button { app.togglePause() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: snapshot.paused ? "play.fill" : "pause.fill")
-                    Text(snapshot.paused ? "Resume" : "Pause")
+                    Text(snapshot.paused ? t("resume") : t("pause"))
                 }
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Color(red: 0.06, green: 0.07, blue: 0.18))
@@ -219,9 +330,31 @@ struct PopoverView: View {
             }
             .buttonStyle(.plain)
             Spacer()
-            IconButton(symbol: "bell.fill", help: "Send test notification") { app.testNotif() }
-            IconButton(symbol: "power", help: "Quit") { NSApp.terminate(nil) }
+            languageMenu
+            IconButton(symbol: "bell.fill", help: t("send_test")) { app.testNotif() }
+            IconButton(symbol: "power", help: t("quit")) { NSApp.terminate(nil) }
         }
+    }
+
+    var languageMenu: some View {
+        Menu {
+            Button((localizer.setting == "system" ? "✓ " : "") + t("language_system")) { app.setLanguage("system") }
+            ForEach(localizer.languages, id: \.code) { language in
+                Button((localizer.setting == language.code ? "✓ " : "") + language.name) { app.setLanguage(language.code) }
+            }
+            Divider()
+            Button(t("language_add")) { app.closePopoverThen { app.importLanguage() } }
+        } label: {
+            Image(systemName: "globe")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: 30, height: 30)
+                .background(Color.white.opacity(0.08), in: Circle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(t("language"))
     }
 }
 
@@ -252,9 +385,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let tz = TimeZone.autoupdatingCurrent // follows the Mac, including travel
     lazy var cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = tz; return c }()
     lazy var dayFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
-    lazy var shortFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEE d MMM"; return f }()
-    lazy var dayMonthFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US"); f.dateFormat = "d MMM"; return f }()
+    // Day and month names follow the chosen language, so these are built on every use.
+    var shortFmt: DateFormatter { localizedFormatter("EEE d MMM") }
+    var dayMonthFmt: DateFormatter { localizedFormatter("d MMM") }
     lazy var clockFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm"; return f }()
+
+    func localizedFormatter(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.calendar = cal
+        f.timeZone = tz
+        f.locale = Locale(identifier: localizer.current.code)
+        f.dateFormat = format
+        return f
+    }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.accessory) // no Dock icon
@@ -339,16 +482,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func statusText(_ now: Date) -> String {
-        if paused { return "Paused" }
-        if !isActive(now) { return "Day off today" }
+        if paused { return t("status_paused") }
+        if !isActive(now) { return t("status_day_off") }
         let minuteOfDay = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
         let minute = cal.component(.minute, from: now)
-        if minuteOfDay < startHour * 60 + 5 || minuteOfDay >= endHour * 60 + 15 { return "Outside work hours" }
-        return minute >= 5 && minute < 15 ? "Standing now" : "Sitting now"
+        if minuteOfDay < startHour * 60 + 5 || minuteOfDay >= endHour * 60 + 15 { return t("status_outside_hours") }
+        return minute >= 5 && minute < 15 ? t("status_standing") : t("status_sitting")
     }
 
     func slotText(_ slot: Date, _ kind: String) -> String {
-        return "\(kind) · \(shortFmt.string(from: slot)), \(clockFmt.string(from: slot))"
+        return t("slot_line", ["kind": t("kind_" + kind), "date": shortFmt.string(from: slot), "time": clockFmt.string(from: slot)])
     }
 
     func leaveLabel(_ leave: String) -> String {
@@ -367,16 +510,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         var centerText = "--"
         var centerCaption = statusText(now)
-        var nextText = "No schedule"
+        var nextText = t("no_schedule")
         var afterText = "-"
         if let (slot, kind) = next {
             let seconds = max(0, Int(slot.timeIntervalSince(now).rounded(.up)))
             if phase != nil && seconds < 3600 {
                 centerText = String(format: "%02d:%02d", seconds / 60, seconds % 60)
-                centerCaption = "to \(kind)"
+                centerCaption = t("caption_to_" + kind)
             } else {
                 centerText = clockFmt.string(from: slot)
-                centerCaption = "next \(kind)"
+                centerCaption = t("caption_next_" + kind)
             }
             nextText = slotText(slot, kind)
             if let (after, afterKind) = nextSlot(after: slot) { afterText = slotText(after, afterKind) }
@@ -390,7 +533,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             centerCaption: centerCaption,
             nextText: nextText,
             afterText: afterText,
-            schedule: String(format: "Mon–Fri, %02d:05–%02d:15", startHour, endHour),
+            schedule: t("schedule_short", ["start": String(format: "%02d:05", startHour), "end": String(format: "%02d:15", endHour)]),
             leaves: leaves.enumerated().map { LeaveRow(id: $0.offset, label: leaveLabel($0.element)) },
             paused: paused)
     }
@@ -411,14 +554,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let key = "\(dayFmt.string(from: now)) \(h):\(slot)"
         guard key != lastFired else { return }
         lastFired = key
-        if k == "stand" { notify(title: "Time to stand", body: "Stretch and stand for about 10 minutes.") }
-        else { notify(title: "Sit back down", body: "That was 10 minutes. Back to work!") }
+        if k == "stand" { notify(title: t("notif_stand_title"), body: t("notif_stand_body")) }
+        else { notify(title: t("notif_sit_title"), body: t("notif_sit_body")) }
+    }
+
+    /// The texts can come from an imported language file, so quotes and backslashes must not break out of the AppleScript string.
+    func appleScriptEscaped(_ text: String) -> String {
+        return text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
     }
 
     func notify(title: String, body: String) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-e", "display notification \"\(body)\" with title \"\(title)\" sound name \"Glass\""]
+        p.arguments = ["-e", "display notification \"\(appleScriptEscaped(body))\" with title \"\(appleScriptEscaped(title))\" sound name \"Glass\""]
         try? p.run()
     }
 
@@ -450,8 +598,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func askUser(title: String, rows: [NSView]) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: t("save"))
+        alert.addButton(withTitle: t("cancel"))
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -463,7 +611,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func addLeave() {
         let from = makeDatePicker(), to = makeDatePicker()
-        guard askUser(title: "Add leave / holiday", rows: [labeledRow("From", from), labeledRow("To", to)]) else { return }
+        guard askUser(title: t("add_leave"), rows: [labeledRow(t("from"), from), labeledRow(t("to"), to)]) else { return }
         let fromText = dayFmt.string(from: from.dateValue), toText = dayFmt.string(from: to.dateValue)
         if toText < fromText { NSSound.beep(); return }
         leaves = (leaves + ["\(fromText)|\(toText)"]).sorted()
@@ -479,15 +627,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func editWorkHours() {
         let start = makeHourPopup(selected: startHour), end = makeHourPopup(selected: endHour)
-        guard askUser(title: "Work hours (stand :05, sit :15)", rows: [labeledRow("Start", start), labeledRow("End", end)]) else { return }
+        guard askUser(title: t("work_hours_title"), rows: [labeledRow(t("start"), start), labeledRow(t("end"), end)]) else { return }
         if start.indexOfSelectedItem > end.indexOfSelectedItem { NSSound.beep(); return }
         startHour = start.indexOfSelectedItem
         endHour = end.indexOfSelectedItem
         tick()
     }
 
+    func setLanguage(_ code: String) {
+        localizer.setting = code // the popover redraws every second
+        item.button?.toolTip = statusText(Date())
+    }
+
+    func importLanguage() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        guard let language = readLanguage(from: file) else {
+            let alert = NSAlert()
+            alert.messageText = t("language_add_failed")
+            alert.runModal()
+            return
+        }
+        let destination = customLanguageFolder.appendingPathComponent("\(language.code).json")
+        try? FileManager.default.createDirectory(at: customLanguageFolder, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: destination)
+        try? FileManager.default.copyItem(at: file, to: destination)
+        localizer.reload()
+        setLanguage(language.code)
+    }
+
     func togglePause() { paused.toggle(); tick() }
-    func testNotif() { notify(title: "Test reminder", body: "If you see this, notifications work.") }
+    func testNotif() { notify(title: t("notif_test_title"), body: t("notif_test_body")) }
 }
 
 let app = NSApplication.shared

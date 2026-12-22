@@ -5,6 +5,8 @@ struct ContentView: View {
     @State private var newLeaveFrom = Date()
     @State private var newLeaveTo = Date()
     @State private var showDateError = false
+    @State private var showLanguageImporter = false
+    @State private var showLanguageError = false
 
     var body: some View {
         NavigationView {
@@ -13,12 +15,19 @@ struct ContentView: View {
                 controlsSection
                 workHoursSection
                 leaveSection
+                languageSection
             }
             .navigationTitle("Stand Reminder")
         }
         .navigationViewStyle(.stack)
-        .alert("The end date is before the start date", isPresented: $showDateError) {
-            Button("OK", role: .cancel) {}
+        .alert(t("error_end_before_start"), isPresented: $showDateError) {
+            Button(t("ok"), role: .cancel) {}
+        }
+        .alert(t("language_add_failed"), isPresented: $showLanguageError) {
+            Button(t("ok"), role: .cancel) {}
+        }
+        .fileImporter(isPresented: $showLanguageImporter, allowedContentTypes: [.json]) { result in
+            importLanguage(result)
         }
     }
 
@@ -30,12 +39,12 @@ struct ContentView: View {
                     Text(statusText(settings, context.date)).font(.title2.bold())
                     let slots = upcomingSlots(settings, after: context.date, count: 2)
                     if slots.isEmpty {
-                        Text("Next: no schedule")
+                        Text(t("next_line", ["slot": t("no_schedule")]))
                     } else {
-                        Text("Next: \(slotText(slots[0]))")
-                        if slots.count > 1 { Text("After that: \(slotText(slots[1]))") }
+                        Text(t("next_line", ["slot": slotText(slots[0])]))
+                        if slots.count > 1 { Text(t("after_line", ["slot": slotText(slots[1])])) }
                     }
-                    Text("Schedule: Monday-Friday, \(String(format: "%02d:05-%02d:15", settings.startHour, settings.endHour)) (stand :05, sit :15)")
+                    Text(t("schedule_long", ["start": String(format: "%02d:05", settings.startHour), "end": String(format: "%02d:15", settings.endHour)]))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -45,18 +54,18 @@ struct ContentView: View {
 
     private var controlsSection: some View {
         Section {
-            Toggle("Pause reminders", isOn: $settings.paused)
+            Toggle(t("pause_reminders"), isOn: $settings.paused)
                 .onChange(of: settings.paused) { _ in rescheduleNotifications(settings) }
-            Button("Send test notification") { sendTestNotification() }
+            Button(t("send_test")) { sendTestNotification() }
         }
     }
 
     private var workHoursSection: some View {
-        Section("Work hours (stand :05, sit :15)") {
-            Picker("Start", selection: $settings.startHour) {
+        Section(t("work_hours_title")) {
+            Picker(t("start"), selection: $settings.startHour) {
                 ForEach(0...23, id: \.self) { hour in Text(String(format: "%02d", hour)).tag(hour) }
             }
-            Picker("End", selection: $settings.endHour) {
+            Picker(t("end"), selection: $settings.endHour) {
                 ForEach(0...23, id: \.self) { hour in Text(String(format: "%02d", hour)).tag(hour) }
             }
             .onChange(of: settings.startHour) { start in
@@ -71,18 +80,47 @@ struct ContentView: View {
     }
 
     private var leaveSection: some View {
-        Section("Leave / holidays") {
+        Section(t("leave_title")) {
             ForEach(settings.leaves, id: \.self) { leave in
-                Text(leave.replacingOccurrences(of: "|", with: " to "))
+                Text(leaveText(leave))
             }
             .onDelete { offsets in
                 settings.leaves.remove(atOffsets: offsets)
                 rescheduleNotifications(settings)
             }
-            DatePicker("Leave from", selection: $newLeaveFrom, displayedComponents: .date)
-            DatePicker("Until", selection: $newLeaveTo, displayedComponents: .date)
-            Button("Add leave / holiday") { addLeave() }
+            DatePicker(t("leave_from"), selection: $newLeaveFrom, displayedComponents: .date)
+            DatePicker(t("leave_until"), selection: $newLeaveTo, displayedComponents: .date)
+            Button(t("add_leave")) { addLeave() }
         }
+    }
+
+    private var languageSection: some View {
+        Section(t("language")) {
+            Picker(t("language"), selection: $settings.language) {
+                Text(t("language_system")).tag("system")
+                ForEach(localizer.languages, id: \.code) { language in
+                    Text(language.name).tag(language.code)
+                }
+            }
+            .onChange(of: settings.language) { _ in rescheduleNotifications(settings) }
+            Button(t("language_add")) { showLanguageImporter = true }
+        }
+    }
+
+    private func leaveText(_ leave: String) -> String {
+        let range = leave.components(separatedBy: "|")
+        return t("leave_range", ["from": range[0], "to": range[1]])
+    }
+
+    private func importLanguage(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        guard let language = importLanguageFile(from: url) else {
+            showLanguageError = true
+            return
+        }
+        settings.objectWillChange.send() // redraw, the file may have replaced a language with the same code
+        settings.language = language.code
+        rescheduleNotifications(settings)
     }
 
     private func addLeave() {

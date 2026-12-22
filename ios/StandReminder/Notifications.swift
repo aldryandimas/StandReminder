@@ -21,11 +21,11 @@ func makeNotification(isStand: Bool) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
     content.sound = .default
     if isStand {
-        content.title = "Time to stand"
-        content.body = "Stretch and stand for about 10 minutes."
+        content.title = t("notif_stand_title")
+        content.body = t("notif_stand_body")
     } else {
-        content.title = "Sit back down"
-        content.body = "That was 10 minutes. Back to work!"
+        content.title = t("notif_sit_title")
+        content.body = t("notif_sit_body")
     }
     return content
 }
@@ -46,8 +46,8 @@ func rescheduleNotifications(_ settings: Settings) {
 
 func sendTestNotification() {
     let content = UNMutableNotificationContent()
-    content.title = "Test reminder"
-    content.body = "If you see this, notifications work."
+    content.title = t("notif_test_title")
+    content.body = t("notif_test_body")
     content.sound = .default
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 2, repeats: false)
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "test", content: content, trigger: trigger))
