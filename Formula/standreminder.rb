@@ -1,8 +1,8 @@
 class Standreminder < Formula
   desc "Menu bar reminder to stand up and sit down on a schedule you set"
   homepage "https://github.com/aldryandimas/StandReminder"
-  url "https://github.com/aldryandimas/StandReminder/archive/refs/tags/v1.0.0.tar.gz"
-  sha256 "e68341cb4ec3e5a8bf536857238fb65d6a7f69e4ac50fa3aa78be1ec43cf4175"
+  url "https://github.com/aldryandimas/StandReminder/archive/refs/tags/v1.1.0.tar.gz"
+  sha256 "136b1626cfef7f5f6d361bc677a096133c2daf50b77f23e50f6371c4cee2ae1e"
   license "MIT"
 
   depends_on :macos
