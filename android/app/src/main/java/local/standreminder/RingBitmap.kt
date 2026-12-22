@@ -15,12 +15,12 @@ val RING_IDLE = intArrayOf(Color.parseColor("#6B7BFF"), Color.parseColor("#A66BF
 private const val SIZE = 400
 private const val STROKE = 34f
 
-/** Ring progres dengan gradasi dan cahaya. RemoteViews tidak bisa menggambar ini sendiri, jadi dibuat sebagai gambar. */
+/** Progress ring with a gradient and glow. RemoteViews cannot draw this itself, so it is made as an image. */
 fun drawRing(progress: Float, colors: IntArray): Bitmap {
     val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val center = SIZE / 2f
-    val margin = STROKE * 1.4f // ruang untuk cahaya di luar ring
+    val margin = STROKE * 1.4f // room for the glow outside the ring
     val bounds = RectF(margin, margin, SIZE - margin, SIZE - margin)
 
     val track = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -45,7 +45,7 @@ fun drawRing(progress: Float, colors: IntArray): Bitmap {
     glow.maskFilter = BlurMaskFilter(22f, BlurMaskFilter.Blur.NORMAL)
 
     canvas.save()
-    canvas.rotate(-90f, center, center) // mulai dari jam 12
+    canvas.rotate(-90f, center, center) // start from 12 o'clock
     canvas.drawArc(bounds, 0f, sweep, false, glow)
     canvas.drawArc(bounds, 0f, sweep, false, arc)
     canvas.restore()

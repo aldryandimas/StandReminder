@@ -66,39 +66,39 @@ class MainActivity : Activity() {
         column.addView(text(statusText(settings, now), 24f, bold = true))
         val next = nextSlot(settings, now)
         if (next == null) {
-            column.addView(text("Berikutnya: tidak ada jadwal"))
+            column.addView(text("Next: no schedule"))
         } else {
-            column.addView(text("Berikutnya: ${slotText(next)}"))
+            column.addView(text("Next: ${slotText(next)}"))
             val after = nextSlot(settings, next.time)
-            if (after != null) column.addView(text("Setelahnya: ${slotText(after)}"))
+            if (after != null) column.addView(text("After that: ${slotText(after)}"))
         }
-        column.addView(text("Jadwal: Senin-Jumat, %02d.05-%02d.15 WIB (berdiri :05, duduk :15)".format(settings.startHour, settings.endHour)))
+        column.addView(text("Schedule: Monday-Friday, %02d:05-%02d:15 WIB (stand :05, sit :15)".format(settings.startHour, settings.endHour)))
 
-        column.addView(button(if (settings.paused) "Lanjutkan pengingat" else "Jeda pengingat") {
+        column.addView(button(if (settings.paused) "Resume reminders" else "Pause reminders") {
             settings.paused = !settings.paused
             changed()
         })
-        column.addView(button("Kirim notifikasi tes") {
-            showNotification(this, "Tes pengingat", "Kalau ini muncul, notifikasi berfungsi.")
+        column.addView(button("Send test notification") {
+            showNotification(this, "Test reminder", "If you see this, notifications work.")
         })
-        column.addView(button("Atur jam kerja") { editWorkHours() })
+        column.addView(button("Set work hours") { editWorkHours() })
 
         val alarmManager = getSystemService(android.app.AlarmManager::class.java)
         if (!alarmManager.canScheduleExactAlarms()) {
-            column.addView(button("Izinkan alarm tepat waktu") {
+            column.addView(button("Allow exact alarms") {
                 startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             })
         }
 
-        column.addView(text("Cuti / tanggal merah", 18f, bold = true))
-        column.addView(button("Tambah cuti / tanggal merah") { addLeave() })
+        column.addView(text("Leave / holidays", 18f, bold = true))
+        column.addView(button("Add leave / holiday") { addLeave() })
         for (leave in settings.leaves) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            val label = text(leave.replace("|", " s/d "))
+            val label = text(leave.replace("|", " to "))
             label.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             row.addView(label)
-            row.addView(button("Hapus") {
+            row.addView(button("Delete") {
                 settings.leaves = settings.leaves - leave
                 changed()
             })
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
 
         val scroll = ScrollView(this)
         scroll.addView(column)
-        // Android 15+ menggambar app sampai di bawah status bar, jadi beri jarak sebesar status bar.
+        // Android 15+ draws the app under the status bar, so add padding the size of the status bar.
         scroll.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
             view.setPadding(0, bars.top, 0, bars.bottom)
@@ -117,10 +117,10 @@ class MainActivity : Activity() {
     }
 
     private fun addLeave() {
-        pickDate("Cuti dari tanggal") { from ->
-            pickDate("Sampai tanggal") { to ->
+        pickDate("Leave from") { from ->
+            pickDate("Until") { to ->
                 if (to.isBefore(from)) {
-                    Toast.makeText(this, "Tanggal sampai lebih awal dari tanggal dari", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "The end date is before the start date", Toast.LENGTH_SHORT).show()
                 } else {
                     settings.leaves = (settings.leaves + "$from|$to").sorted()
                     changed()
@@ -132,7 +132,7 @@ class MainActivity : Activity() {
     private fun pickDate(title: String, onPicked: (LocalDate) -> Unit) {
         val today = LocalDate.now(ZONE)
         val dialog = DatePickerDialog(this, { _, year, monthIndex, day ->
-            onPicked(LocalDate.of(year, monthIndex + 1, day)) // monthIndex mulai dari 0
+            onPicked(LocalDate.of(year, monthIndex + 1, day)) // monthIndex starts at 0
         }, today.year, today.monthValue - 1, today.dayOfMonth)
         dialog.setTitle(title)
         dialog.show()
@@ -143,24 +143,24 @@ class MainActivity : Activity() {
         val end = hourPicker(settings.endHour)
         val row = LinearLayout(this)
         row.gravity = android.view.Gravity.CENTER
-        row.addView(text("Mulai"))
+        row.addView(text("Start"))
         row.addView(start)
-        row.addView(text("Selesai"))
+        row.addView(text("End"))
         row.addView(end)
 
         AlertDialog.Builder(this)
-            .setTitle("Jam kerja (berdiri :05, duduk :15)")
+            .setTitle("Work hours (stand :05, sit :15)")
             .setView(row)
-            .setPositiveButton("Simpan") { _, _ ->
+            .setPositiveButton("Save") { _, _ ->
                 if (start.value > end.value) {
-                    Toast.makeText(this, "Jam mulai harus sebelum jam selesai", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "The start hour must be before the end hour", Toast.LENGTH_SHORT).show()
                 } else {
                     settings.startHour = start.value
                     settings.endHour = end.value
                     changed()
                 }
             }
-            .setNegativeButton("Batal", null)
+            .setNegativeButton("Cancel", null)
             .show()
     }
 

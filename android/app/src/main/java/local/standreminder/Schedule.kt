@@ -10,17 +10,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 val ZONE: ZoneId = ZoneId.of("Asia/Jakarta")
-val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.forLanguageTag("id-ID"))
-val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH.mm")
+val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-// Nilai awal saja. Setelah diubah lewat app, yang dipakai adalah yang tersimpan.
-// Cuti/tanggal merah: "yyyy-MM-dd|yyyy-MM-dd" (inklusif).
+// Initial values only. Once changed in the app, the saved values are used instead.
+// Leave/holidays: "yyyy-MM-dd|yyyy-MM-dd" (inclusive).
 val DEFAULT_LEAVES = listOf("2026-12-21|2026-12-25", "2026-12-31|2027-01-01")
 const val DEFAULT_START_HOUR = 9
 const val DEFAULT_END_HOUR = 17
 
 class Slot(val time: ZonedDateTime, val isStand: Boolean) {
-    val kind: String get() = if (isStand) "berdiri" else "duduk"
+    val kind: String get() = if (isStand) "stand" else "sit"
 }
 
 class Settings(context: Context) {
@@ -56,7 +56,7 @@ fun isActiveDay(settings: Settings, date: LocalDate): Boolean {
     }
 }
 
-/** Slot berikutnya setelah `after`: waktunya dan berdiri/duduk. */
+/** Next slot after `after`: its time and whether it is stand or sit. */
 fun nextSlot(settings: Settings, after: ZonedDateTime): Slot? {
     for (offset in 0L until 400L) {
         val date = after.toLocalDate().plusDays(offset)
@@ -72,23 +72,23 @@ fun nextSlot(settings: Settings, after: ZonedDateTime): Slot? {
 }
 
 fun statusText(settings: Settings, now: ZonedDateTime): String {
-    if (settings.paused) return "Dijeda"
-    if (!isActiveDay(settings, now.toLocalDate())) return "Libur/cuti hari ini"
+    if (settings.paused) return "Paused"
+    if (!isActiveDay(settings, now.toLocalDate())) return "Day off today"
     val minuteOfDay = now.hour * 60 + now.minute
     if (minuteOfDay < settings.startHour * 60 + 5 || minuteOfDay >= settings.endHour * 60 + 15) {
-        return "Di luar jam kerja"
+        return "Outside work hours"
     }
-    return if (now.minute in 5..14) "Sedang berdiri" else "Sedang duduk"
+    return if (now.minute in 5..14) "Standing now" else "Sitting now"
 }
 
 fun slotText(slot: Slot): String {
     return "${slot.kind} ${slot.time.format(DAY_FORMAT)}, ${slot.time.format(CLOCK_FORMAT)} WIB"
 }
 
-/** Fase yang sedang berjalan (berdiri atau duduk) dan seberapa jauh jalannya, 0..1. */
+/** The phase currently running (standing or sitting) and how far along it is, 0..1. */
 class Phase(val isStand: Boolean, val progress: Float)
 
-/** null kalau di luar jadwal (libur, dijeda, atau di luar jam kerja). */
+/** null when outside the schedule (day off, paused, or outside work hours). */
 fun currentPhase(settings: Settings, now: ZonedDateTime): Phase? {
     if (!isActiveDay(settings, now.toLocalDate())) return null
     var previous: Slot? = null
@@ -106,7 +106,7 @@ fun currentPhase(settings: Settings, now: ZonedDateTime): Phase? {
     return Phase(previous.isStand, done.toFloat() / total)
 }
 
-/** Versi pendek untuk widget: "berdiri · 10.05", atau dengan tanggal kalau bukan hari ini. */
+/** Short version for the widget: "stand · 10:05", or with the date when it is not today. */
 fun shortSlotText(slot: Slot, now: ZonedDateTime): String {
     val clock = slot.time.format(CLOCK_FORMAT)
     if (slot.time.toLocalDate() == now.toLocalDate()) return "${slot.kind} · $clock"

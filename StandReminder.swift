@@ -1,26 +1,26 @@
-// Pengingat berdiri/duduk, app menu bar macOS (AppKit + SwiftUI, tanpa dependensi).
-// Berdiri di menit :05, duduk di menit :15, Senin-Jumat, di luar cuti. Klik ikon untuk detail.
+// Stand/sit reminder, a macOS menu bar app (AppKit + SwiftUI, no dependencies).
+// Stand at minute :05, sit at minute :15, Monday-Friday, outside leave. Click the icon for details.
 import Cocoa
 import SwiftUI
 
-// Nilai awal saja. Setelah diubah lewat app, yang dipakai adalah yang tersimpan di UserDefaults.
-// Cuti/tanggal merah: "yyyy-MM-dd|yyyy-MM-dd" (inklusif).
+// Initial values only. Once changed in the app, the values saved in UserDefaults are used instead.
+// Leave/holidays: "yyyy-MM-dd|yyyy-MM-dd" (inclusive).
 let defaultLeaves = ["2026-12-21|2026-12-25", "2026-12-31|2027-01-01"]
 let defaultStartHour = 9
 let defaultEndHour = 17
 
-// MARK: - Tampilan
+// MARK: - View
 
 let standColors = [Color(red: 0.0, green: 0.96, blue: 0.63), Color(red: 0.0, green: 0.82, blue: 1.0)]
 let sitColors = [Color(red: 1.0, green: 0.74, blue: 0.2), Color(red: 1.0, green: 0.3, blue: 0.55)]
 let idleColors = [Color(red: 0.42, green: 0.48, blue: 1.0), Color(red: 0.65, green: 0.42, blue: 1.0)]
 
 struct LeaveRow: Identifiable {
-    let id: Int // posisi di daftar cuti
+    let id: Int // position in the leave list
     let label: String
 }
 
-/// Semua yang ditampilkan popover pada satu detik tertentu.
+/// Everything the popover shows at one given second.
 struct Snapshot {
     let status: String
     let progress: Double
@@ -129,8 +129,8 @@ struct PopoverView: View {
         VStack(spacing: 16) {
             header(snapshot)
             RingView(snapshot: snapshot)
-            InfoCard(symbol: "arrow.right.circle.fill", title: "Berikutnya", detail: snapshot.nextText, tint: snapshot.colors[0])
-            InfoCard(symbol: "forward.end.circle.fill", title: "Setelahnya", detail: snapshot.afterText, tint: snapshot.colors[1])
+            InfoCard(symbol: "arrow.right.circle.fill", title: "Next", detail: snapshot.nextText, tint: snapshot.colors[0])
+            InfoCard(symbol: "forward.end.circle.fill", title: "After that", detail: snapshot.afterText, tint: snapshot.colors[1])
             scheduleRow(snapshot)
             leaveSection(snapshot)
             footer(snapshot)
@@ -164,22 +164,22 @@ struct PopoverView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.7))
             Spacer()
-            IconButton(symbol: "slider.horizontal.3", help: "Atur jam kerja") { app.closePopoverThen { app.editWorkHours() } }
+            IconButton(symbol: "slider.horizontal.3", help: "Set work hours") { app.closePopoverThen { app.editWorkHours() } }
         }
     }
 
     func leaveSection(_ snapshot: Snapshot) -> some View {
         VStack(spacing: 8) {
             HStack {
-                Text("CUTI / TANGGAL MERAH")
+                Text("LEAVE / HOLIDAYS")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1.2)
                     .foregroundStyle(.white.opacity(0.45))
                 Spacer()
-                IconButton(symbol: "plus", help: "Tambah cuti / tanggal merah") { app.closePopoverThen { app.addLeave() } }
+                IconButton(symbol: "plus", help: "Add leave / holiday") { app.closePopoverThen { app.addLeave() } }
             }
             if snapshot.leaves.isEmpty {
-                Text("Belum ada")
+                Text("None yet")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,7 +195,7 @@ struct PopoverView: View {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.35))
                     }
                     .buttonStyle(.plain)
-                    .help("Hapus")
+                    .help("Delete")
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
@@ -209,7 +209,7 @@ struct PopoverView: View {
             Button { app.togglePause() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: snapshot.paused ? "play.fill" : "pause.fill")
-                    Text(snapshot.paused ? "Lanjutkan" : "Jeda")
+                    Text(snapshot.paused ? "Resume" : "Pause")
                 }
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Color(red: 0.06, green: 0.07, blue: 0.18))
@@ -219,8 +219,8 @@ struct PopoverView: View {
             }
             .buttonStyle(.plain)
             Spacer()
-            IconButton(symbol: "bell.fill", help: "Kirim notifikasi tes") { app.testNotif() }
-            IconButton(symbol: "power", help: "Keluar") { NSApp.terminate(nil) }
+            IconButton(symbol: "bell.fill", help: "Send test notification") { app.testNotif() }
+            IconButton(symbol: "power", help: "Quit") { NSApp.terminate(nil) }
         }
     }
 }
@@ -252,14 +252,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let tz = TimeZone(identifier: "Asia/Jakarta")!
     lazy var cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = tz; return c }()
     lazy var dayFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
-    lazy var shortFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "id_ID"); f.dateFormat = "EEE d MMM"; return f }()
-    lazy var dayMonthFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "id_ID"); f.dateFormat = "d MMM"; return f }()
-    lazy var clockFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH.mm"; return f }()
+    lazy var shortFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEE d MMM"; return f }()
+    lazy var dayMonthFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US"); f.dateFormat = "d MMM"; return f }()
+    lazy var clockFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm"; return f }()
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        NSApp.setActivationPolicy(.accessory) // tanpa ikon Dock
+        NSApp.setActivationPolicy(.accessory) // no Dock icon
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let icon = NSImage(systemSymbolName: "figure.stand", accessibilityDescription: "Pengingat berdiri") {
+        if let icon = NSImage(systemSymbolName: "figure.stand", accessibilityDescription: "Stand reminder") {
             icon.isTemplate = true
             item.button?.image = icon
         } else {
@@ -294,11 +294,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async(execute: action)
     }
 
-    // MARK: Jadwal
+    // MARK: Schedule
 
     func isActive(_ date: Date) -> Bool {
         if paused { return false }
-        let wd = cal.component(.weekday, from: date) // 1 = Minggu ... 7 = Sabtu
+        let wd = cal.component(.weekday, from: date) // 1 = Sunday ... 7 = Saturday
         if wd == 1 || wd == 7 { return false }
         let d = dayFmt.string(from: date)
         return !leaves.contains { leave in
@@ -307,21 +307,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Slot berikutnya setelah `now`: (waktu, "berdiri" atau "duduk").
+    /// Next slot after `now`: (time, "stand" or "sit").
     func nextSlot(after now: Date) -> (Date, String)? {
         for offset in 0..<400 {
             guard let day = cal.date(byAdding: .day, value: offset, to: now), isActive(day) else { continue }
             for h in startHour...endHour {
                 for m in [5, 15] {
                     guard let slot = cal.date(bySettingHour: h, minute: m, second: 0, of: day), slot > now else { continue }
-                    return (slot, m == 5 ? "berdiri" : "duduk")
+                    return (slot, m == 5 ? "stand" : "sit")
                 }
             }
         }
         return nil
     }
 
-    /// Fase yang sedang berjalan (berdiri atau duduk) dan seberapa jauh jalannya, 0...1. nil kalau di luar jadwal.
+    /// The phase currently running (standing or sitting) and how far along it is, 0...1. nil when outside the schedule.
     func currentPhase(_ now: Date) -> (isStanding: Bool, progress: Double)? {
         guard isActive(now) else { return nil }
         var previous: (start: Date, isStanding: Bool)? = nil
@@ -339,12 +339,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func statusText(_ now: Date) -> String {
-        if paused { return "Dijeda" }
-        if !isActive(now) { return "Libur/cuti hari ini" }
+        if paused { return "Paused" }
+        if !isActive(now) { return "Day off today" }
         let minuteOfDay = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
         let minute = cal.component(.minute, from: now)
-        if minuteOfDay < startHour * 60 + 5 || minuteOfDay >= endHour * 60 + 15 { return "Di luar jam kerja" }
-        return minute >= 5 && minute < 15 ? "Sedang berdiri" : "Sedang duduk"
+        if minuteOfDay < startHour * 60 + 5 || minuteOfDay >= endHour * 60 + 15 { return "Outside work hours" }
+        return minute >= 5 && minute < 15 ? "Standing now" : "Sitting now"
     }
 
     func slotText(_ slot: Date, _ kind: String) -> String {
@@ -367,16 +367,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         var centerText = "--"
         var centerCaption = statusText(now)
-        var nextText = "Tidak ada jadwal"
+        var nextText = "No schedule"
         var afterText = "-"
         if let (slot, kind) = next {
             let seconds = max(0, Int(slot.timeIntervalSince(now).rounded(.up)))
             if phase != nil && seconds < 3600 {
                 centerText = String(format: "%02d:%02d", seconds / 60, seconds % 60)
-                centerCaption = "menuju \(kind)"
+                centerCaption = "to \(kind)"
             } else {
                 centerText = clockFmt.string(from: slot)
-                centerCaption = "\(kind) berikutnya"
+                centerCaption = "next \(kind)"
             }
             nextText = slotText(slot, kind)
             if let (after, afterKind) = nextSlot(after: slot) { afterText = slotText(after, afterKind) }
@@ -390,29 +390,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             centerCaption: centerCaption,
             nextText: nextText,
             afterText: afterText,
-            schedule: String(format: "Sen–Jum, %02d.05–%02d.15 WIB", startHour, endHour),
+            schedule: String(format: "Mon–Fri, %02d:05–%02d:15 WIB", startHour, endHour),
             leaves: leaves.enumerated().map { LeaveRow(id: $0.offset, label: leaveLabel($0.element)) },
             paused: paused)
     }
 
-    // MARK: Notifikasi
+    // MARK: Notifications
 
     func tick() {
         let now = Date()
-        item.button?.appearsDisabled = !isActive(now) // ikon redup kalau tidak aktif
+        item.button?.appearsDisabled = !isActive(now) // dim the icon when inactive
         item.button?.toolTip = statusText(now)
         guard isActive(now) else { return }
         let h = cal.component(.hour, from: now), m = cal.component(.minute, from: now)
         guard (startHour...endHour).contains(h) else { return }
         var kind: String? = nil, slot = 0
-        if (5...7).contains(m) { kind = "berdiri"; slot = 5 }
-        else if (15...17).contains(m) { kind = "duduk"; slot = 15 }
+        if (5...7).contains(m) { kind = "stand"; slot = 5 }
+        else if (15...17).contains(m) { kind = "sit"; slot = 15 }
         guard let k = kind else { return }
         let key = "\(dayFmt.string(from: now)) \(h):\(slot)"
         guard key != lastFired else { return }
         lastFired = key
-        if k == "berdiri" { notify(title: "Waktunya berdiri", body: "Regangkan badan, berdiri sekitar 10 menit.") }
-        else { notify(title: "Duduk lagi", body: "Sudah 10 menit. Lanjut kerja!") }
+        if k == "stand" { notify(title: "Time to stand", body: "Stretch and stand for about 10 minutes.") }
+        else { notify(title: "Sit back down", body: "That was 10 minutes. Back to work!") }
     }
 
     func notify(title: String, body: String) {
@@ -422,7 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? p.run()
     }
 
-    // MARK: Dialog pengaturan
+    // MARK: Settings dialogs
 
     func labeledRow(_ label: String, _ control: NSView) -> NSStackView {
         let text = NSTextField(labelWithString: label)
@@ -450,8 +450,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func askUser(title: String, rows: [NSView]) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
-        alert.addButton(withTitle: "Simpan")
-        alert.addButton(withTitle: "Batal")
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -463,7 +463,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func addLeave() {
         let from = makeDatePicker(), to = makeDatePicker()
-        guard askUser(title: "Tambah cuti / tanggal merah", rows: [labeledRow("Dari", from), labeledRow("Sampai", to)]) else { return }
+        guard askUser(title: "Add leave / holiday", rows: [labeledRow("From", from), labeledRow("To", to)]) else { return }
         let fromText = dayFmt.string(from: from.dateValue), toText = dayFmt.string(from: to.dateValue)
         if toText < fromText { NSSound.beep(); return }
         leaves = (leaves + ["\(fromText)|\(toText)"]).sorted()
@@ -479,7 +479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func editWorkHours() {
         let start = makeHourPopup(selected: startHour), end = makeHourPopup(selected: endHour)
-        guard askUser(title: "Jam kerja (berdiri :05, duduk :15)", rows: [labeledRow("Mulai", start), labeledRow("Selesai", end)]) else { return }
+        guard askUser(title: "Work hours (stand :05, sit :15)", rows: [labeledRow("Start", start), labeledRow("End", end)]) else { return }
         if start.indexOfSelectedItem > end.indexOfSelectedItem { NSSound.beep(); return }
         startHour = start.indexOfSelectedItem
         endHour = end.indexOfSelectedItem
@@ -487,7 +487,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func togglePause() { paused.toggle(); tick() }
-    func testNotif() { notify(title: "Tes pengingat", body: "Kalau ini muncul, notifikasi berfungsi.") }
+    func testNotif() { notify(title: "Test reminder", body: "If you see this, notifications work.") }
 }
 
 let app = NSApplication.shared

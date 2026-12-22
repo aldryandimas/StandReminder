@@ -4,3 +4,6 @@
 /force_close.sh
 /termux_boot.sh
 /termux_setup.sh
+
+xcuserdata/
+*.xcuserstate

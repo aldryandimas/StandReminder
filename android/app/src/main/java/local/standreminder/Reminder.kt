@@ -21,7 +21,7 @@ const val EXTRA_SLOT_MILLIS = "slotMillis"
 const val EXTRA_IS_STAND = "isStand"
 const val NOTIFICATION_MAX_LATE_MINUTES = 10L
 
-/** Pasang alarm untuk slot berikutnya dan segarkan widget. Panggil setiap ada perubahan pengaturan. */
+/** Set the alarm for the next slot and refresh the widget. Call it whenever a setting changes. */
 fun rescheduleAll(context: Context) {
     val settings = Settings(context)
     val alarmManager = context.getSystemService(AlarmManager::class.java)
@@ -39,7 +39,7 @@ fun rescheduleAll(context: Context) {
         if (alarmManager.canScheduleExactAlarms()) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         } else {
-            // Tanpa izin alarm tepat waktu, Android boleh menunda beberapa menit.
+            // Without the exact alarm permission, Android may delay the alarm by a few minutes.
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         }
     }
@@ -48,7 +48,7 @@ fun rescheduleAll(context: Context) {
 
 fun showNotification(context: Context, title: String, body: String) {
     val manager = context.getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Pengingat berdiri/duduk", NotificationManager.IMPORTANCE_HIGH))
+    manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Stand/sit reminders", NotificationManager.IMPORTANCE_HIGH))
     val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     val notification = android.app.Notification.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_stand)
@@ -80,19 +80,19 @@ fun updateWidgets(context: Context) {
     views.setTextViewText(R.id.widget_status, statusText(settings, now))
 
     if (slot == null) {
-        views.setTextViewText(R.id.widget_next, "Tidak ada jadwal")
+        views.setTextViewText(R.id.widget_next, "No schedule")
         views.setTextViewText(R.id.widget_after, "")
         views.setViewVisibility(R.id.widget_countdown, View.GONE)
         views.setTextViewText(R.id.widget_center, "--")
         views.setViewVisibility(R.id.widget_center, View.VISIBLE)
     } else {
-        views.setTextViewText(R.id.widget_next, "Berikutnya  " + shortSlotText(slot, now))
+        views.setTextViewText(R.id.widget_next, "Next  " + shortSlotText(slot, now))
         val after = nextSlot(settings, slot.time)
-        views.setTextViewText(R.id.widget_after, if (after == null) "" else "Setelahnya  " + shortSlotText(after, now))
+        views.setTextViewText(R.id.widget_after, if (after == null) "" else "After that  " + shortSlotText(after, now))
 
         val untilMillis = Duration.between(now, slot.time).toMillis()
         if (phase != null && untilMillis < 60 * 60 * 1000) {
-            // Chronometer menghitung mundur sendiri tiap detik tanpa update widget.
+            // The chronometer counts down every second by itself, without widget updates.
             views.setChronometerCountDown(R.id.widget_countdown, true)
             views.setChronometer(R.id.widget_countdown, SystemClock.elapsedRealtime() + untilMillis, null, true)
             views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
@@ -112,8 +112,8 @@ fun updateWidgets(context: Context) {
 }
 
 /**
- * Ring di widget bergerak per menit. Alarm tanpa WAKEUP: kalau layar mati, ia menunggu sampai HP bangun,
- * jadi tidak menambah beban baterai.
+ * The widget ring moves once per minute. The alarm is not WAKEUP: when the screen is off it waits until the phone wakes up,
+ * so it adds no battery drain.
  */
 fun scheduleWidgetTick(context: Context, needed: Boolean) {
     val alarmManager = context.getSystemService(AlarmManager::class.java)
@@ -126,7 +126,7 @@ fun scheduleWidgetTick(context: Context, needed: Boolean) {
     }
 }
 
-/** Dipanggil oleh alarm (ada extra slot) dan oleh boot/update app (tanpa extra). */
+/** Called by the alarm (with the slot extra) and by boot/app update (without it). */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_WIDGET_TICK) {
@@ -138,9 +138,9 @@ class ReminderReceiver : BroadcastReceiver() {
             val lateMinutes = (System.currentTimeMillis() - slotMillis) / 60000
             if (lateMinutes <= NOTIFICATION_MAX_LATE_MINUTES) {
                 if (intent.getBooleanExtra(EXTRA_IS_STAND, true)) {
-                    showNotification(context, "Waktunya berdiri", "Regangkan badan, berdiri sekitar 10 menit.")
+                    showNotification(context, "Time to stand", "Stretch and stand for about 10 minutes.")
                 } else {
-                    showNotification(context, "Duduk lagi", "Sudah 10 menit. Lanjut kerja!")
+                    showNotification(context, "Sit back down", "That was 10 minutes. Back to work!")
                 }
             }
         }
