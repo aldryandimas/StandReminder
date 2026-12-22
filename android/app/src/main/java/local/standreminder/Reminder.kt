@@ -137,10 +137,11 @@ class ReminderReceiver : BroadcastReceiver() {
         if (slotMillis != 0L) {
             val lateMinutes = (System.currentTimeMillis() - slotMillis) / 60000
             if (lateMinutes <= NOTIFICATION_MAX_LATE_MINUTES) {
+                val minutes = Settings(context).standMinutes.toString()
                 if (intent.getBooleanExtra(EXTRA_IS_STAND, true)) {
-                    showNotification(context, t(context, "notif_stand_title"), t(context, "notif_stand_body"))
+                    showNotification(context, t(context, "notif_stand_title"), t(context, "notif_stand_body", "minutes" to minutes))
                 } else {
-                    showNotification(context, t(context, "notif_sit_title"), t(context, "notif_sit_body"))
+                    showNotification(context, t(context, "notif_sit_title"), t(context, "notif_sit_body", "minutes" to minutes))
                 }
             }
         }

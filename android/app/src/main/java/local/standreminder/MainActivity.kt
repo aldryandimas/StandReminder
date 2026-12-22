@@ -194,7 +194,7 @@ class MainActivity : Activity() {
         column.setPadding(dp(20), dp(24), dp(20), dp(24))
 
         column.addView(label(statusText(settings, now), 28f, WHITE, bold = true))
-        column.addView(label(translate("schedule_short", "start" to "%02d:05".format(settings.startHour), "end" to "%02d:15".format(settings.endHour)), 13f, MUTED))
+        column.addView(label(translate("schedule_short", "start" to "%02d:%02d".format(settings.startHour, settings.startMinute), "end" to "%02d:%02d".format(settings.endHour, settings.endMinute)), 13f, MUTED))
 
         addWithGap(column, ring(now, phase, next, colors), 16)
 
@@ -331,24 +331,43 @@ class MainActivity : Activity() {
     }
 
     private fun editWorkHours() {
-        val start = hourPicker(settings.startHour)
-        val end = hourPicker(settings.endHour)
-        val row = LinearLayout(this)
-        row.gravity = android.view.Gravity.CENTER
-        row.addView(dialogLabel(translate("start")))
-        row.addView(start)
-        row.addView(dialogLabel(translate("end")))
-        row.addView(end)
+        val startHour = twoDigitPicker(23, settings.startHour)
+        val startMinute = twoDigitPicker(59, settings.startMinute)
+        val endHour = twoDigitPicker(23, settings.endHour)
+        val endMinute = twoDigitPicker(59, settings.endMinute)
+        val every = numberPicker(1, 240, settings.intervalMinutes)
+        val stand = numberPicker(1, 60, settings.standMinutes)
+
+        val minutesRow = LinearLayout(this)
+        minutesRow.gravity = android.view.Gravity.CENTER
+        minutesRow.addView(dialogLabel(translate("every_minutes")))
+        minutesRow.addView(every)
+        minutesRow.addView(dialogLabel(translate("stand_minutes")))
+        minutesRow.addView(stand)
+
+        val dialogContent = LinearLayout(this)
+        dialogContent.orientation = LinearLayout.VERTICAL
+        dialogContent.addView(timeRow(translate("start"), startHour, startMinute))
+        dialogContent.addView(timeRow(translate("end"), endHour, endMinute))
+        dialogContent.addView(minutesRow)
 
         AlertDialog.Builder(this)
             .setTitle(translate("work_hours_title"))
-            .setView(row)
+            .setView(dialogContent)
             .setPositiveButton(translate("save")) { _, _ ->
-                if (start.value > end.value) {
+                val startTotal = startHour.value * 60 + startMinute.value
+                val endTotal = endHour.value * 60 + endMinute.value
+                if (startTotal >= endTotal) {
                     Toast.makeText(this, translate("error_hours"), Toast.LENGTH_SHORT).show()
+                } else if (stand.value >= every.value) {
+                    Toast.makeText(this, translate("error_intervals"), Toast.LENGTH_SHORT).show()
                 } else {
-                    settings.startHour = start.value
-                    settings.endHour = end.value
+                    settings.startHour = startHour.value
+                    settings.startMinute = startMinute.value
+                    settings.endHour = endHour.value
+                    settings.endMinute = endMinute.value
+                    settings.intervalMinutes = every.value
+                    settings.standMinutes = stand.value
                     changed()
                 }
             }
@@ -362,12 +381,29 @@ class MainActivity : Activity() {
         return view
     }
 
-    private fun hourPicker(selected: Int): NumberPicker {
+    private fun numberPicker(min: Int, max: Int, selected: Int): NumberPicker {
         val picker = NumberPicker(this)
-        picker.minValue = 0
-        picker.maxValue = 23
+        picker.minValue = min
+        picker.maxValue = max
         picker.value = selected
+        return picker
+    }
+
+    /** Shows 00, 01, ... up to `max`. Used for hours (23) and minutes (59). */
+    private fun twoDigitPicker(max: Int, selected: Int): NumberPicker {
+        val picker = numberPicker(0, max, selected)
         picker.setFormatter { "%02d".format(it) }
         return picker
+    }
+
+    /** One dialog row: label, hour picker, colon, minute picker. */
+    private fun timeRow(title: String, hour: NumberPicker, minute: NumberPicker): LinearLayout {
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER
+        row.addView(dialogLabel(title))
+        row.addView(hour)
+        row.addView(dialogLabel(":"))
+        row.addView(minute)
+        return row
     }
 }

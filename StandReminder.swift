@@ -1,5 +1,5 @@
 // Stand/sit reminder, a macOS menu bar app (AppKit + SwiftUI, no dependencies).
-// Stand at minute :05, sit at minute :15, Monday-Friday, outside leave. Click the icon for details.
+// Stand for a few minutes every so often after work starts, Monday-Friday, outside leave. Click the icon for details.
 import Cocoa
 import SwiftUI
 import UniformTypeIdentifiers
@@ -120,12 +120,21 @@ func t(_ key: String, _ values: [String: String] = [:]) -> String {
 let defaultLeaves = ["2026-12-21|2026-12-25", "2026-12-31|2027-01-01"]
 let defaultStartHour = 9
 let defaultEndHour = 17
+let defaultStartMinute = 0
+let defaultEndMinute = 0
+let defaultIntervalMinutes = 60 // time between the start of two stands
+let defaultStandMinutes = 10 // how long each stand lasts
 
 // MARK: - View
 
 let standColors = [Color(red: 0.0, green: 0.96, blue: 0.63), Color(red: 0.0, green: 0.82, blue: 1.0)]
 let sitColors = [Color(red: 1.0, green: 0.74, blue: 0.2), Color(red: 1.0, green: 0.3, blue: 0.55)]
 let idleColors = [Color(red: 0.42, green: 0.48, blue: 1.0), Color(red: 0.65, green: 0.42, blue: 1.0)]
+
+struct Slot {
+    let time: Date
+    let isStand: Bool
+}
 
 struct LeaveRow: Identifiable {
     let id: Int // position in the leave list
@@ -365,7 +374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var item: NSStatusItem!
     var timer: Timer?
     let popover = NSPopover()
-    var lastFired = ""
+    var lastFired: Date?
     var paused: Bool {
         get { UserDefaults.standard.bool(forKey: "paused") }
         set { UserDefaults.standard.set(newValue, forKey: "paused") }
@@ -381,6 +390,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var endHour: Int {
         get { UserDefaults.standard.object(forKey: "endHour") as? Int ?? defaultEndHour }
         set { UserDefaults.standard.set(newValue, forKey: "endHour") }
+    }
+
+    var startMinute: Int {
+        get { UserDefaults.standard.object(forKey: "startMinute") as? Int ?? defaultStartMinute }
+        set { UserDefaults.standard.set(newValue, forKey: "startMinute") }
+    }
+    var endMinute: Int {
+        get { UserDefaults.standard.object(forKey: "endMinute") as? Int ?? defaultEndMinute }
+        set { UserDefaults.standard.set(newValue, forKey: "endMinute") }
+    }
+    var intervalMinutes: Int {
+        get { UserDefaults.standard.object(forKey: "intervalMinutes") as? Int ?? defaultIntervalMinutes }
+        set { UserDefaults.standard.set(newValue, forKey: "intervalMinutes") }
+    }
+    var standMinutes: Int {
+        get { UserDefaults.standard.object(forKey: "standMinutes") as? Int ?? defaultStandMinutes }
+        set { UserDefaults.standard.set(newValue, forKey: "standMinutes") }
     }
 
     let tz = TimeZone.autoupdatingCurrent // follows the Mac, including travel
@@ -405,12 +431,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let icon = NSImage(systemSymbolName: "figure.stand", accessibilityDescription: "Stand reminder") {
-            icon.isTemplate = true
-            item.button?.image = icon
-        } else {
-            item.button?.title = "🧍"
-        }
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
 
@@ -453,44 +473,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
+    /// Stand and sit times of one day, in order. The first stand comes one interval after work starts.
+    /// A stand is only planned when its sit still fits before work ends.
+    func workWindow(on day: Date) -> (start: Date, end: Date)? {
+        guard let start = cal.date(bySettingHour: startHour, minute: startMinute, second: 0, of: day),
+              let end = cal.date(bySettingHour: endHour, minute: endMinute, second: 0, of: day) else { return nil }
+        return (start, end)
+    }
+
+    func slots(on day: Date) -> [Slot] {
+        guard let window = workWindow(on: day) else { return [] }
+        let workStart = window.start, workEnd = window.end
+        let interval = TimeInterval(intervalMinutes * 60)
+        let standLength = TimeInterval(standMinutes * 60)
+        var result: [Slot] = []
+        var stand = workStart.addingTimeInterval(interval)
+        while stand.addingTimeInterval(standLength) <= workEnd {
+            result.append(Slot(time: stand, isStand: true))
+            result.append(Slot(time: stand.addingTimeInterval(standLength), isStand: false))
+            stand = stand.addingTimeInterval(interval)
+        }
+        return result
+    }
+
     /// Next slot after `now`: (time, "stand" or "sit").
     func nextSlot(after now: Date) -> (Date, String)? {
         for offset in 0..<400 {
             guard let day = cal.date(byAdding: .day, value: offset, to: now), isActive(day) else { continue }
-            for h in startHour...endHour {
-                for m in [5, 15] {
-                    guard let slot = cal.date(bySettingHour: h, minute: m, second: 0, of: day), slot > now else { continue }
-                    return (slot, m == 5 ? "stand" : "sit")
-                }
+            for slot in slots(on: day) where slot.time > now {
+                return (slot.time, slot.isStand ? "stand" : "sit")
             }
         }
         return nil
     }
 
     /// The phase currently running (standing or sitting) and how far along it is, 0...1. nil when outside the schedule.
+    /// Work start and work end count as sit points, so the time before the first stand and after the last sit is sitting.
     func currentPhase(_ now: Date) -> (isStanding: Bool, progress: Double)? {
-        guard isActive(now) else { return nil }
-        var previous: (start: Date, isStanding: Bool)? = nil
-        var next: Date? = nil
-        for h in startHour...endHour {
-            for m in [5, 15] {
-                guard let slot = cal.date(bySettingHour: h, minute: m, second: 0, of: now) else { continue }
-                if slot <= now { previous = (slot, m == 5) }
-                else if next == nil { next = slot }
-            }
+        guard isActive(now), let window = workWindow(on: now) else { return nil }
+        let points = [Slot(time: window.start, isStand: false)] + slots(on: now) + [Slot(time: window.end, isStand: false)]
+        var previous: Slot? = nil
+        var next: Slot? = nil
+        for point in points {
+            if point.time <= now { previous = point }
+            else if next == nil { next = point }
         }
         guard let start = previous, let end = next else { return nil }
-        let progress = now.timeIntervalSince(start.start) / end.timeIntervalSince(start.start)
-        return (start.isStanding, progress)
+        let progress = now.timeIntervalSince(start.time) / end.time.timeIntervalSince(start.time)
+        return (start.isStand, progress)
     }
 
     func statusText(_ now: Date) -> String {
         if paused { return t("status_paused") }
         if !isActive(now) { return t("status_day_off") }
-        let minuteOfDay = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
-        let minute = cal.component(.minute, from: now)
-        if minuteOfDay < startHour * 60 + 5 || minuteOfDay >= endHour * 60 + 15 { return t("status_outside_hours") }
-        return minute >= 5 && minute < 15 ? t("status_standing") : t("status_sitting")
+        guard let phase = currentPhase(now) else { return t("status_outside_hours") }
+        return phase.isStanding ? t("status_standing") : t("status_sitting")
     }
 
     func slotText(_ slot: Date, _ kind: String) -> String {
@@ -536,9 +573,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             centerCaption: centerCaption,
             nextText: nextText,
             afterText: afterText,
-            schedule: t("schedule_short", ["start": String(format: "%02d:05", startHour), "end": String(format: "%02d:15", endHour)]),
+            schedule: t("schedule_short", ["start": String(format: "%02d:%02d", startHour, startMinute), "end": String(format: "%02d:%02d", endHour, endMinute)]),
             leaves: leaves.enumerated().map { LeaveRow(id: $0.offset, label: leaveLabel($0.element)) },
             paused: paused)
+    }
+
+    /// A small progress ring in the phase color (green standing, orange sitting) with the standing figure inside.
+    /// The image is drawn on demand, so the figure and the track follow a light or dark menu bar.
+    func menuBarIcon(phase: (isStanding: Bool, progress: Double)?) -> NSImage {
+        let size = NSSize(width: 20, height: 20)
+        let figure = NSImage(systemSymbolName: "figure.stand", accessibilityDescription: "Stand reminder")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.labelColor])))
+        let image = NSImage(size: size, flipped: false) { rect in
+            let center = NSPoint(x: rect.midX, y: rect.midY)
+            let radius: CGFloat = 8
+            let track = NSBezierPath()
+            track.appendArc(withCenter: center, radius: radius, startAngle: 0, endAngle: 360)
+            track.lineWidth = 2
+            NSColor.labelColor.withAlphaComponent(0.25).setStroke()
+            track.stroke()
+
+            if let phase = phase, phase.progress > 0.01 {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: center, radius: radius, startAngle: 90, endAngle: 90 - 360 * phase.progress, clockwise: true)
+                arc.lineWidth = 2
+                arc.lineCapStyle = .round
+                let standColor = NSColor(red: 0.0, green: 0.96, blue: 0.63, alpha: 1)
+                let sitColor = NSColor(red: 1.0, green: 0.74, blue: 0.2, alpha: 1)
+                (phase.isStanding ? standColor : sitColor).setStroke()
+                arc.stroke()
+            }
+
+            if let figure = figure {
+                let origin = NSPoint(x: center.x - figure.size.width / 2, y: center.y - figure.size.height / 2)
+                figure.draw(at: origin, from: .zero, operation: .sourceOver, fraction: 1)
+            }
+            return true
+        }
+        return image
     }
 
     func tooltipText(_ now: Date) -> String {
@@ -550,19 +623,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func tick() {
         let now = Date()
         item.button?.appearsDisabled = !isActive(now) // dim the icon when inactive
+        item.button?.image = menuBarIcon(phase: currentPhase(now))
         item.button?.toolTip = tooltipText(now)
         guard isActive(now) else { return }
-        let h = cal.component(.hour, from: now), m = cal.component(.minute, from: now)
-        guard (startHour...endHour).contains(h) else { return }
-        var kind: String? = nil, slot = 0
-        if (5...7).contains(m) { kind = "stand"; slot = 5 }
-        else if (15...17).contains(m) { kind = "sit"; slot = 15 }
-        guard let k = kind else { return }
-        let key = "\(dayFmt.string(from: now)) \(h):\(slot)"
-        guard key != lastFired else { return }
-        lastFired = key
-        if k == "stand" { notify(title: t("notif_stand_title"), body: t("notif_stand_body")) }
-        else { notify(title: t("notif_sit_title"), body: t("notif_sit_body")) }
+        // Fire a slot that started up to 3 minutes ago, so a Mac that just woke up still reminds.
+        guard let slot = slots(on: now).last(where: { $0.time <= now && now.timeIntervalSince($0.time) < 180 }) else { return }
+        guard slot.time != lastFired else { return }
+        lastFired = slot.time
+        let minutes = String(standMinutes)
+        if slot.isStand { notify(title: t("notif_stand_title"), body: t("notif_stand_body", ["minutes": minutes])) }
+        else { notify(title: t("notif_sit_title"), body: t("notif_sit_body", ["minutes": minutes])) }
     }
 
     func notify(title: String, body: String) {
@@ -584,7 +654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func labeledRow(_ label: String, _ control: NSView) -> NSStackView {
         let text = NSTextField(labelWithString: label)
-        text.widthAnchor.constraint(equalToConstant: 60).isActive = true
+        text.widthAnchor.constraint(equalToConstant: 110).isActive = true
         return NSStackView(views: [text, control])
     }
 
@@ -598,11 +668,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return picker
     }
 
-    func makeHourPopup(selected: Int) -> NSPopUpButton {
+    func makeNumberPopup(count: Int, selected: Int) -> NSPopUpButton {
         let popup = NSPopUpButton()
-        for hour in 0...23 { popup.addItem(withTitle: String(format: "%02d", hour)) }
+        for number in 0..<count { popup.addItem(withTitle: String(format: "%02d", number)) }
         popup.selectItem(at: selected)
         return popup
+    }
+
+    /// Hour popup, a colon and a minute popup side by side.
+    func makeTimeControl(hour: Int, minute: Int) -> (view: NSStackView, hour: NSPopUpButton, minute: NSPopUpButton) {
+        let hourPopup = makeNumberPopup(count: 24, selected: hour)
+        let minutePopup = makeNumberPopup(count: 60, selected: minute)
+        let view = NSStackView(views: [hourPopup, NSTextField(labelWithString: ":"), minutePopup])
+        return (view, hourPopup, minutePopup)
     }
 
     func askUser(title: String, rows: [NSView]) -> Bool {
@@ -613,7 +691,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.frame = NSRect(x: 0, y: 0, width: 240, height: 28 * rows.count)
+        stack.frame = NSRect(x: 0, y: 0, width: 300, height: 28 * rows.count)
         alert.accessoryView = stack
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
@@ -635,12 +713,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         tick()
     }
 
+    func makeMinutesField(_ value: Int) -> NSTextField {
+        let field = NSTextField(string: String(value))
+        field.widthAnchor.constraint(equalToConstant: 60).isActive = true
+        return field
+    }
+
     func editWorkHours() {
-        let start = makeHourPopup(selected: startHour), end = makeHourPopup(selected: endHour)
-        guard askUser(title: t("work_hours_title"), rows: [labeledRow(t("start"), start), labeledRow(t("end"), end)]) else { return }
-        if start.indexOfSelectedItem > end.indexOfSelectedItem { NSSound.beep(); return }
-        startHour = start.indexOfSelectedItem
-        endHour = end.indexOfSelectedItem
+        let start = makeTimeControl(hour: startHour, minute: startMinute)
+        let end = makeTimeControl(hour: endHour, minute: endMinute)
+        let every = makeMinutesField(intervalMinutes), stand = makeMinutesField(standMinutes)
+        let rows = [labeledRow(t("start"), start.view), labeledRow(t("end"), end.view),
+                    labeledRow(t("every_minutes"), every), labeledRow(t("stand_minutes"), stand)]
+        guard askUser(title: t("work_hours_title"), rows: rows) else { return }
+        let startTotal = start.hour.indexOfSelectedItem * 60 + start.minute.indexOfSelectedItem
+        let endTotal = end.hour.indexOfSelectedItem * 60 + end.minute.indexOfSelectedItem
+        if startTotal >= endTotal { NSSound.beep(); return }
+        guard let newInterval = Int(every.stringValue), let newStand = Int(stand.stringValue),
+              newStand >= 1, newStand < newInterval else { NSSound.beep(); return }
+        startHour = start.hour.indexOfSelectedItem
+        startMinute = start.minute.indexOfSelectedItem
+        endHour = end.hour.indexOfSelectedItem
+        endMinute = end.minute.indexOfSelectedItem
+        intervalMinutes = newInterval
+        standMinutes = newStand
         tick()
     }
 

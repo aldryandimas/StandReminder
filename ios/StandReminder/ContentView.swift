@@ -44,7 +44,9 @@ struct ContentView: View {
                         Text(t("next_line", ["slot": slotText(slots[0])]))
                         if slots.count > 1 { Text(t("after_line", ["slot": slotText(slots[1])])) }
                     }
-                    Text(t("schedule_long", ["start": String(format: "%02d:05", settings.startHour), "end": String(format: "%02d:15", settings.endHour)]))
+                    Text(t("schedule_long", ["start": String(format: "%02d:%02d", settings.startHour, settings.startMinute),
+                                           "end": String(format: "%02d:%02d", settings.endHour, settings.endMinute),
+                                           "every": String(settings.intervalMinutes), "stand": String(settings.standMinutes)]))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -62,20 +64,52 @@ struct ContentView: View {
 
     private var workHoursSection: some View {
         Section(t("work_hours_title")) {
-            Picker(t("start"), selection: $settings.startHour) {
-                ForEach(0...23, id: \.self) { hour in Text(String(format: "%02d", hour)).tag(hour) }
+            timePicker(t("start"), hour: $settings.startHour, minute: $settings.startMinute)
+            timePicker(t("end"), hour: $settings.endHour, minute: $settings.endMinute)
+            Stepper("\(t("every_minutes")): \(settings.intervalMinutes)", value: $settings.intervalMinutes, in: 5...240, step: 5)
+                .onChange(of: settings.intervalMinutes) { interval in
+                    if settings.standMinutes >= interval { settings.standMinutes = interval - 1 }
+                    rescheduleNotifications(settings)
+                }
+            Stepper("\(t("stand_minutes")): \(settings.standMinutes)", value: $settings.standMinutes, in: 1...(settings.intervalMinutes - 1))
+                .onChange(of: settings.standMinutes) { _ in rescheduleNotifications(settings) }
+        }
+        // Keep the end after the start: the one that was not just changed moves along.
+        .onChange(of: startTotalMinutes) { start in
+            if endTotalMinutes < start {
+                settings.endHour = settings.startHour
+                settings.endMinute = settings.startMinute
             }
-            Picker(t("end"), selection: $settings.endHour) {
-                ForEach(0...23, id: \.self) { hour in Text(String(format: "%02d", hour)).tag(hour) }
+            rescheduleNotifications(settings)
+        }
+        .onChange(of: endTotalMinutes) { end in
+            if startTotalMinutes > end {
+                settings.startHour = settings.endHour
+                settings.startMinute = settings.endMinute
             }
-            .onChange(of: settings.startHour) { start in
-                if settings.endHour < start { settings.endHour = start }
-                rescheduleNotifications(settings)
+            rescheduleNotifications(settings)
+        }
+    }
+
+    private var startTotalMinutes: Int { settings.startHour * 60 + settings.startMinute }
+    private var endTotalMinutes: Int { settings.endHour * 60 + settings.endMinute }
+
+    /// A row with a title and two menus, hour and minute.
+    private func timePicker(_ title: String, hour: Binding<Int>, minute: Binding<Int>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker(title, selection: hour) {
+                ForEach(0...23, id: \.self) { number in Text(String(format: "%02d", number)).tag(number) }
             }
-            .onChange(of: settings.endHour) { end in
-                if settings.startHour > end { settings.startHour = end }
-                rescheduleNotifications(settings)
+            .pickerStyle(.menu)
+            .labelsHidden()
+            Text(":")
+            Picker(title, selection: minute) {
+                ForEach(0...59, id: \.self) { number in Text(String(format: "%02d", number)).tag(number) }
             }
+            .pickerStyle(.menu)
+            .labelsHidden()
         }
     }
 

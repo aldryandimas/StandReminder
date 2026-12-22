@@ -17,15 +17,15 @@ func requestNotificationPermission() {
     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
 }
 
-func makeNotification(isStand: Bool) -> UNMutableNotificationContent {
+func makeNotification(isStand: Bool, standMinutes: Int) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
     content.sound = .default
     if isStand {
         content.title = t("notif_stand_title")
-        content.body = t("notif_stand_body")
+        content.body = t("notif_stand_body", ["minutes": String(standMinutes)])
     } else {
         content.title = t("notif_sit_title")
-        content.body = t("notif_sit_body")
+        content.body = t("notif_sit_body", ["minutes": String(standMinutes)])
     }
     return content
 }
@@ -40,7 +40,7 @@ func rescheduleNotifications(_ settings: Settings) {
         let seconds = slot.time.timeIntervalSinceNow
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         let identifier = "slot-\(Int(slot.time.timeIntervalSince1970))"
-        center.add(UNNotificationRequest(identifier: identifier, content: makeNotification(isStand: slot.isStand), trigger: trigger))
+        center.add(UNNotificationRequest(identifier: identifier, content: makeNotification(isStand: slot.isStand, standMinutes: settings.standMinutes), trigger: trigger))
     }
 }
 

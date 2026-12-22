@@ -3,7 +3,7 @@
 # 🧍 StandReminder
 
 **Stop sitting for 8 hours straight.**<br>
-A tiny app that nudges you to stand up at minute `:05` and sit back down at minute `:15`, every work hour.
+A tiny app that nudges you to stand up every so often and sit back down a few minutes later. You choose how often and for how long.
 
 ![Platforms](https://img.shields.io/badge/macOS-menu%20bar-black?logo=apple)
 ![Platforms](https://img.shields.io/badge/Android-app%20%2B%20widget-3DDC84?logo=android&logoColor=white)
@@ -25,7 +25,7 @@ A tiny app that nudges you to stand up at minute `:05` and sit back down at minu
 
 ## ✨ What it does
 
-- 🔔 **Stand up at :05, sit down at :15.** One notification each, every hour of your work day (default 09:05–17:15).
+- 🔔 **Stand up, then sit down.** One notification each. You set how often (default every 60 minutes) and how long you stand (default 10 minutes). The first stand comes one interval after your work start, so if you start at 10:00 the first stand is at 11:00 (start 10:30 and it is 11:30).
 - ⏳ **Live countdown ring.** See how long until the next stand or sit, at a glance.
 - 📅 **Knows your days off.** Weekends are skipped. Add leave and holidays and it stays quiet.
 - 🌍 **Follows your time zone.** Travel and the reminders move with you.
@@ -38,7 +38,7 @@ A tiny app that nudges you to stand up at minute `:05` and sit back down at minu
 | Where it lives | Menu bar icon | App + home screen widget | App |
 | Countdown | ✅ | ✅ | ❌ (notifications only) |
 | Leave / holidays | ✅ | ✅ | ✅ |
-| Work hours, pause, test notification | ✅ | ✅ | ✅ |
+| Schedule (hours, interval, stand time), pause, test notification | ✅ | ✅ | ✅ |
 
 ---
 
@@ -130,7 +130,7 @@ Click the menu bar icon to open the popover:
 | Button | What it does |
 |---|---|
 | **Pause / Resume** | Stops or restarts all reminders |
-| 🎚 slider icon | Set your work hours (for example 08:05–16:15) |
+| 🎚 slider icon | Set your work start and end time (hours and minutes), how often to stand (minutes) and how long to stand (minutes) |
 | **+** next to *Leave / holidays* | Add a leave or holiday period |
 | ✕ next to a leave | Remove it |
 | 🔔 bell | Send a test notification |
@@ -245,7 +245,7 @@ If you use Claude Code, run `claude` in this folder and ask: *"Build this app an
 
 ## 🧩 How it works
 
-- **Schedule:** stand at minute 5, sit at minute 15, from your start hour to your end hour, Monday to Friday, skipping leave. The time zone is the device's, read live.
+- **Schedule:** the first stand is one interval after your start hour, then one stand every interval (and a sit when the stand time is over), until your end hour, Monday to Friday, skipping leave. A stand is only planned if its sit still fits before the end hour. The time zone is the device's, read live.
 - **macOS:** a menu bar app (AppKit + SwiftUI) that checks the clock every 15 seconds and sends notifications through the system notification center. One Swift file, `StandReminder.swift`.
 - **Android:** reminders use `AlarmManager`, the countdown uses a `Chronometer`, and the widget redraws once a minute. Alarms do not wake the phone just to move the widget ring, so there is no extra battery drain.
 - **iOS:** local notifications only, rescheduled whenever you open the app.
