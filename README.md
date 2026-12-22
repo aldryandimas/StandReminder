@@ -67,6 +67,12 @@ brew install standreminder
 
 The first time, this takes about a minute because the app is built on your own Mac. If macOS asks to install the *Command Line Tools*, click **Install**, wait, then run the second line again.
 
+> **If Homebrew says `Refusing to load formula ... from untrusted tap`:** newer versions of Homebrew ask you to confirm third-party sources. Run this once, then run `brew install standreminder` again:
+>
+> ```bash
+> brew trust --formula aldryandimas/standreminder/standreminder
+> ```
+
 **4. Start it.**
 
 ```bash
