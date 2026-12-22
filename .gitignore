@@ -1,0 +1,6 @@
+.DS_Store
+/StandReminder
+/StandReminder.app/
+/force_close.sh
+/termux_boot.sh
+/termux_setup.sh
