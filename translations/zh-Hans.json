@@ -51,6 +51,7 @@
   "notif_test_title": "测试提醒",
   "notif_test_body": "如果你看到这条消息，说明通知正常。",
   "channel_name": "站立/坐下提醒",
+  "tooltip": "Stand Reminder：{status}。点击查看日程和设置。",
   "quit": "退出",
   "language": "语言",
   "language_system": "跟随系统",

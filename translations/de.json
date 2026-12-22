@@ -51,6 +51,7 @@
   "notif_test_title": "Testerinnerung",
   "notif_test_body": "Wenn du das siehst, funktionieren Benachrichtigungen.",
   "channel_name": "Steh-/Sitz-Erinnerungen",
+  "tooltip": "Stand Reminder: {status}. Klicken für Zeitplan und Einstellungen.",
   "quit": "Beenden",
   "language": "Sprache",
   "language_system": "Systemstandard",

@@ -51,6 +51,7 @@
   "notif_test_title": "Тестовое напоминание",
   "notif_test_body": "Если вы это видите, уведомления работают.",
   "channel_name": "Напоминания встать/сесть",
+  "tooltip": "Stand Reminder: {status}. Нажмите, чтобы открыть расписание и настройки.",
   "quit": "Выйти",
   "language": "Язык",
   "language_system": "Как в системе",
