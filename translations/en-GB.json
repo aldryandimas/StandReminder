@@ -1,0 +1,7 @@
+{
+  "_name": "English (UK)",
+  "_locale": "en-GB",
+  "_fallback": "en-US",
+  "leave_title": "Leave / bank holidays",
+  "add_leave": "Add leave / bank holiday"
+}

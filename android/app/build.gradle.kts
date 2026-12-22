@@ -15,6 +15,13 @@ android {
         versionName = "1.0"
     }
 
+    sourceSets {
+        getByName("main") {
+            // The language files are shared with the macOS and iOS apps.
+            assets.srcDir("../../translations")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		256640130957DCDFD6994FAA /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CDB47107190CF970B8D14FB /* Localization.swift */; };
+		5DC24BFE08CC5DE4B3A0E6BA /* translations in Resources */ = {isa = PBXBuildFile; fileRef = F5D5049DA2238D725135DB33 /* translations */; };
 		775DD6C29EE01DA4BD6FD963 /* StandReminderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA28EE6F80EE694AAD102C1 /* StandReminderApp.swift */; };
 		AF788EF7451243E4BB0E2EED /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A6C2A8A90C14D627C9A0C8 /* ContentView.swift */; };
 		B2D39B05849ECE71EE9B20A5 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = B424BCC51EC394F1364C0BAC /* Notifications.swift */; };
@@ -16,9 +18,11 @@
 /* Begin PBXFileReference section */
 		2045F3FB1EA3F57B502D0BFD /* StandReminder.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StandReminder.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		31CE4814CF19BB0CB1022B5A /* Schedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Schedule.swift; sourceTree = "<group>"; };
+		3CDB47107190CF970B8D14FB /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		59A6C2A8A90C14D627C9A0C8 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8CA28EE6F80EE694AAD102C1 /* StandReminderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandReminderApp.swift; sourceTree = "<group>"; };
 		B424BCC51EC394F1364C0BAC /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
+		F5D5049DA2238D725135DB33 /* translations */ = {isa = PBXFileReference; lastKnownFileType = folder; name = translations; path = ../translations; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -26,6 +30,7 @@
 			isa = PBXGroup;
 			children = (
 				59A6C2A8A90C14D627C9A0C8 /* ContentView.swift */,
+				3CDB47107190CF970B8D14FB /* Localization.swift */,
 				B424BCC51EC394F1364C0BAC /* Notifications.swift */,
 				31CE4814CF19BB0CB1022B5A /* Schedule.swift */,
 				8CA28EE6F80EE694AAD102C1 /* StandReminderApp.swift */,
@@ -36,6 +41,7 @@
 		AE914D78AEC979B99A2E615A = {
 			isa = PBXGroup;
 			children = (
+				F5D5049DA2238D725135DB33 /* translations */,
 				A41AFF31AD7BC39E8533DA20 /* StandReminder */,
 				C30AA5ECA8338EF6CF879B49 /* Products */,
 			);
@@ -57,6 +63,7 @@
 			buildConfigurationList = 9255644D5F4D66D0A4E6E62D /* Build configuration list for PBXNativeTarget "StandReminder" */;
 			buildPhases = (
 				0E3D993D055AD763E09A11AC /* Sources */,
+				7FDEC2E94C850F3089FCA712 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -99,12 +106,24 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		7FDEC2E94C850F3089FCA712 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5DC24BFE08CC5DE4B3A0E6BA /* translations in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		0E3D993D055AD763E09A11AC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				AF788EF7451243E4BB0E2EED /* ContentView.swift in Sources */,
+				256640130957DCDFD6994FAA /* Localization.swift in Sources */,
 				B2D39B05849ECE71EE9B20A5 /* Notifications.swift in Sources */,
 				C1511D19A5986CD3F24CC104 /* Schedule.swift in Sources */,
 				775DD6C29EE01DA4BD6FD963 /* StandReminderApp.swift in Sources */,

@@ -19,8 +19,12 @@ import android.widget.Toast
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
+const val REQUEST_LANGUAGE_FILE = 1
+
 class MainActivity : Activity() {
     private lateinit var settings: Settings
+
+    private fun translate(key: String, vararg values: Pair<String, String>): String = t(this, key, *values)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,39 +70,41 @@ class MainActivity : Activity() {
         column.addView(text(statusText(settings, now), 24f, bold = true))
         val next = nextSlot(settings, now)
         if (next == null) {
-            column.addView(text("Next: no schedule"))
+            column.addView(text(translate("next_line", "slot" to translate("no_schedule"))))
         } else {
-            column.addView(text("Next: ${slotText(next)}"))
+            column.addView(text(translate("next_line", "slot" to slotText(settings, next))))
             val after = nextSlot(settings, next.time)
-            if (after != null) column.addView(text("After that: ${slotText(after)}"))
+            if (after != null) column.addView(text(translate("after_line", "slot" to slotText(settings, after))))
         }
-        column.addView(text("Schedule: Monday-Friday, %02d:05-%02d:15 (stand :05, sit :15)".format(settings.startHour, settings.endHour)))
+        column.addView(text(translate("schedule_long", "start" to "%02d:05".format(settings.startHour), "end" to "%02d:15".format(settings.endHour))))
 
-        column.addView(button(if (settings.paused) "Resume reminders" else "Pause reminders") {
+        column.addView(button(if (settings.paused) translate("resume_reminders") else translate("pause_reminders")) {
             settings.paused = !settings.paused
             changed()
         })
-        column.addView(button("Send test notification") {
-            showNotification(this, "Test reminder", "If you see this, notifications work.")
+        column.addView(button(translate("send_test")) {
+            showNotification(this, translate("notif_test_title"), translate("notif_test_body"))
         })
-        column.addView(button("Set work hours") { editWorkHours() })
+        column.addView(button(translate("set_work_hours")) { editWorkHours() })
 
         val alarmManager = getSystemService(android.app.AlarmManager::class.java)
         if (!alarmManager.canScheduleExactAlarms()) {
-            column.addView(button("Allow exact alarms") {
+            column.addView(button(translate("allow_exact_alarms")) {
                 startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             })
         }
 
-        column.addView(text("Leave / holidays", 18f, bold = true))
-        column.addView(button("Add leave / holiday") { addLeave() })
+        column.addView(button(translate("language") + ": " + currentLanguage(this).name) { chooseLanguage() })
+
+        column.addView(text(translate("leave_title"), 18f, bold = true))
+        column.addView(button(translate("add_leave")) { addLeave() })
         for (leave in settings.leaves) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            val label = text(leave.replace("|", " to "))
+            val label = text(leaveText(leave))
             label.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             row.addView(label)
-            row.addView(button("Delete") {
+            row.addView(button(translate("delete")) {
                 settings.leaves = settings.leaves - leave
                 changed()
             })
@@ -116,11 +122,58 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+    private fun leaveText(leave: String): String {
+        val range = leave.split("|")
+        return translate("leave_range", "from" to range[0], "to" to range[1])
+    }
+
+    private fun chooseLanguage() {
+        val all = languages(this)
+        val items = listOf(translate("language_system")) + all.map { it.name } + translate("language_add")
+        AlertDialog.Builder(this)
+            .setTitle(translate("language"))
+            .setItems(items.toTypedArray()) { _, index ->
+                when {
+                    index == 0 -> setLanguage(LANGUAGE_SYSTEM)
+                    index <= all.size -> setLanguage(all[index - 1].code)
+                    else -> pickLanguageFile()
+                }
+            }
+            .show()
+    }
+
+    private fun setLanguage(code: String) {
+        settings.language = code
+        changed()
+    }
+
+    private fun pickLanguageFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        intent.addCategory(Intent.CATEGORY_OPENABLE)
+        intent.type = "*/*"
+        startActivityForResult(intent, REQUEST_LANGUAGE_FILE)
+    }
+
+    @Deprecated("Plain Activity has no other way to get a picked file without adding a dependency")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_LANGUAGE_FILE || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        val language = if (content == null) null else parseLanguage(content)
+        if (content == null || language == null) {
+            Toast.makeText(this, translate("language_add_failed"), Toast.LENGTH_LONG).show()
+            return
+        }
+        saveCustomLanguage(this, language, content)
+        setLanguage(language.code)
+    }
+
     private fun addLeave() {
-        pickDate("Leave from") { from ->
-            pickDate("Until") { to ->
+        pickDate(translate("leave_from")) { from ->
+            pickDate(translate("leave_until")) { to ->
                 if (to.isBefore(from)) {
-                    Toast.makeText(this, "The end date is before the start date", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, translate("error_end_before_start"), Toast.LENGTH_SHORT).show()
                 } else {
                     settings.leaves = (settings.leaves + "$from|$to").sorted()
                     changed()
@@ -143,24 +196,24 @@ class MainActivity : Activity() {
         val end = hourPicker(settings.endHour)
         val row = LinearLayout(this)
         row.gravity = android.view.Gravity.CENTER
-        row.addView(text("Start"))
+        row.addView(text(translate("start")))
         row.addView(start)
-        row.addView(text("End"))
+        row.addView(text(translate("end")))
         row.addView(end)
 
         AlertDialog.Builder(this)
-            .setTitle("Work hours (stand :05, sit :15)")
+            .setTitle(translate("work_hours_title"))
             .setView(row)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(translate("save")) { _, _ ->
                 if (start.value > end.value) {
-                    Toast.makeText(this, "The start hour must be before the end hour", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, translate("error_hours"), Toast.LENGTH_SHORT).show()
                 } else {
                     settings.startHour = start.value
                     settings.endHour = end.value
                     changed()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(translate("cancel"), null)
             .show()
     }
 

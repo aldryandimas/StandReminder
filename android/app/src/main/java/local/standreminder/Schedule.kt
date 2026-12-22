@@ -7,11 +7,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 // A getter, so a time zone change on the phone is picked up without restarting the app.
 val ZONE: ZoneId get() = ZoneId.systemDefault()
-val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 // Initial values only. Once changed in the app, the saved values are used instead.
@@ -24,12 +22,16 @@ class Slot(val time: ZonedDateTime, val isStand: Boolean) {
     val kind: String get() = if (isStand) "stand" else "sit"
 }
 
-class Settings(context: Context) {
+class Settings(val context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var paused: Boolean
         get() = prefs.getBoolean("paused", false)
         set(value) { prefs.edit().putBoolean("paused", value).apply() }
+
+    var language: String
+        get() = prefs.getString("language", LANGUAGE_SYSTEM) ?: LANGUAGE_SYSTEM
+        set(value) { prefs.edit().putString("language", value).apply() }
 
     var startHour: Int
         get() = prefs.getInt("startHour", DEFAULT_START_HOUR)
@@ -73,17 +75,28 @@ fun nextSlot(settings: Settings, after: ZonedDateTime): Slot? {
 }
 
 fun statusText(settings: Settings, now: ZonedDateTime): String {
-    if (settings.paused) return "Paused"
-    if (!isActiveDay(settings, now.toLocalDate())) return "Day off today"
+    if (settings.paused) return t(settings.context, "status_paused")
+    if (!isActiveDay(settings, now.toLocalDate())) return t(settings.context, "status_day_off")
     val minuteOfDay = now.hour * 60 + now.minute
     if (minuteOfDay < settings.startHour * 60 + 5 || minuteOfDay >= settings.endHour * 60 + 15) {
-        return "Outside work hours"
+        return t(settings.context, "status_outside_hours")
     }
-    return if (now.minute in 5..14) "Standing now" else "Sitting now"
+    return if (now.minute in 5..14) t(settings.context, "status_standing") else t(settings.context, "status_sitting")
 }
 
-fun slotText(slot: Slot): String {
-    return "${slot.kind} ${slot.time.format(DAY_FORMAT)}, ${slot.time.format(CLOCK_FORMAT)}"
+/** The weekday and date, with day and month names in the chosen language. */
+fun dayText(context: Context, time: ZonedDateTime): String {
+    return time.format(DateTimeFormatter.ofPattern("EEE d MMM", dateLocale(context)))
+}
+
+fun kindText(context: Context, slot: Slot): String = t(context, "kind_${slot.kind}")
+
+fun slotText(settings: Settings, slot: Slot): String {
+    val context = settings.context
+    return t(context, "slot_line",
+        "kind" to kindText(context, slot),
+        "date" to dayText(context, slot.time),
+        "time" to slot.time.format(CLOCK_FORMAT))
 }
 
 /** The phase currently running (standing or sitting) and how far along it is, 0..1. */
@@ -108,8 +121,9 @@ fun currentPhase(settings: Settings, now: ZonedDateTime): Phase? {
 }
 
 /** Short version for the widget: "stand · 10:05", or with the date when it is not today. */
-fun shortSlotText(slot: Slot, now: ZonedDateTime): String {
+fun shortSlotText(settings: Settings, slot: Slot, now: ZonedDateTime): String {
+    val kind = kindText(settings.context, slot)
     val clock = slot.time.format(CLOCK_FORMAT)
-    if (slot.time.toLocalDate() == now.toLocalDate()) return "${slot.kind} · $clock"
-    return "${slot.kind} · ${slot.time.format(DAY_FORMAT)} $clock"
+    if (slot.time.toLocalDate() == now.toLocalDate()) return "$kind · $clock"
+    return "$kind · ${dayText(settings.context, slot.time)} $clock"
 }
