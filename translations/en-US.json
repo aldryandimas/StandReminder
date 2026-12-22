@@ -51,6 +51,7 @@
   "notif_test_title": "Test reminder",
   "notif_test_body": "If you see this, notifications work.",
   "channel_name": "Stand/sit reminders",
+  "tooltip": "Stand Reminder: {status}. Click for schedule and settings.",
   "quit": "Quit",
   "language": "Language",
   "language_system": "System default",

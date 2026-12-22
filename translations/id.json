@@ -51,6 +51,7 @@
   "notif_test_title": "Tes pengingat",
   "notif_test_body": "Kalau ini muncul, notifikasi berfungsi.",
   "channel_name": "Pengingat berdiri/duduk",
+  "tooltip": "Stand Reminder: {status}. Klik untuk jadwal dan pengaturan.",
   "quit": "Keluar",
   "language": "Bahasa",
   "language_system": "Bawaan sistem",

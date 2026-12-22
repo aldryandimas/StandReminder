@@ -3,6 +3,7 @@
 import Cocoa
 import SwiftUI
 import UniformTypeIdentifiers
+import UserNotifications
 
 // MARK: - Localization
 // Texts live in JSON files in the translations folder (see translations/en-US.json).
@@ -360,7 +361,7 @@ struct PopoverView: View {
 
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     var item: NSStatusItem!
     var timer: Timer?
     let popover = NSPopover()
@@ -401,6 +402,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.accessory) // no Dock icon
+        UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let icon = NSImage(systemSymbolName: "figure.stand", accessibilityDescription: "Stand reminder") {
             icon.isTemplate = true
@@ -538,12 +541,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             paused: paused)
     }
 
+    func tooltipText(_ now: Date) -> String {
+        return t("tooltip", ["status": statusText(now)])
+    }
+
     // MARK: Notifications
 
     func tick() {
         let now = Date()
         item.button?.appearsDisabled = !isActive(now) // dim the icon when inactive
-        item.button?.toolTip = statusText(now)
+        item.button?.toolTip = tooltipText(now)
         guard isActive(now) else { return }
         let h = cal.component(.hour, from: now), m = cal.component(.minute, from: now)
         guard (startHour...endHour).contains(h) else { return }
@@ -558,16 +565,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         else { notify(title: t("notif_sit_title"), body: t("notif_sit_body")) }
     }
 
-    /// The texts can come from an imported language file, so quotes and backslashes must not break out of the AppleScript string.
-    func appleScriptEscaped(_ text: String) -> String {
-        return text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+    func notify(title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        NSSound(named: "Glass")?.play()
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
     }
 
-    func notify(title: String, body: String) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-e", "display notification \"\(appleScriptEscaped(body))\" with title \"\(appleScriptEscaped(title))\" sound name \"Glass\""]
-        try? p.run()
+    // Without this, macOS hides the notification while the app counts as active.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner])
     }
 
     // MARK: Settings dialogs
@@ -636,7 +646,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func setLanguage(_ code: String) {
         localizer.setting = code // the popover redraws every second
-        item.button?.toolTip = statusText(Date())
+        item.button?.toolTip = tooltipText(Date())
     }
 
     func importLanguage() {
