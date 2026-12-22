@@ -1,5 +1,5 @@
 class Standreminder < Formula
-  desc "Menu bar reminder to stand up at :05 and sit down at :15"
+  desc "Menu bar reminder to stand up and sit down on a schedule you set"
   homepage "https://github.com/aldryandimas/StandReminder"
   url "https://github.com/aldryandimas/StandReminder/archive/refs/tags/v1.0.0.tar.gz"
   sha256 "e68341cb4ec3e5a8bf536857238fb65d6a7f69e4ac50fa3aa78be1ec43cf4175"
