@@ -9,7 +9,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-val ZONE: ZoneId = ZoneId.of("Asia/Jakarta")
+// A getter, so a time zone change on the phone is picked up without restarting the app.
+val ZONE: ZoneId get() = ZoneId.systemDefault()
 val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -82,7 +83,7 @@ fun statusText(settings: Settings, now: ZonedDateTime): String {
 }
 
 fun slotText(slot: Slot): String {
-    return "${slot.kind} ${slot.time.format(DAY_FORMAT)}, ${slot.time.format(CLOCK_FORMAT)} WIB"
+    return "${slot.kind} ${slot.time.format(DAY_FORMAT)}, ${slot.time.format(CLOCK_FORMAT)}"
 }
 
 /** The phase currently running (standing or sitting) and how far along it is, 0..1. */

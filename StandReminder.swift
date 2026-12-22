@@ -249,7 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "endHour") }
     }
 
-    let tz = TimeZone(identifier: "Asia/Jakarta")!
+    let tz = TimeZone.autoupdatingCurrent // follows the Mac, including travel
     lazy var cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = tz; return c }()
     lazy var dayFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
     lazy var shortFmt: DateFormatter = { let f = DateFormatter(); f.calendar = cal; f.timeZone = tz; f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEE d MMM"; return f }()
@@ -348,7 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func slotText(_ slot: Date, _ kind: String) -> String {
-        return "\(kind) · \(shortFmt.string(from: slot)), \(clockFmt.string(from: slot)) WIB"
+        return "\(kind) · \(shortFmt.string(from: slot)), \(clockFmt.string(from: slot))"
     }
 
     func leaveLabel(_ leave: String) -> String {
@@ -390,7 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             centerCaption: centerCaption,
             nextText: nextText,
             afterText: afterText,
-            schedule: String(format: "Mon–Fri, %02d:05–%02d:15 WIB", startHour, endHour),
+            schedule: String(format: "Mon–Fri, %02d:05–%02d:15", startHour, endHour),
             leaves: leaves.enumerated().map { LeaveRow(id: $0.offset, label: leaveLabel($0.element)) },
             paused: paused)
     }

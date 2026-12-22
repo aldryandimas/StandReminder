@@ -3,7 +3,7 @@ import Foundation
 // Same schedule rules as the macOS and Android versions: stand at :05, sit at :15,
 // Monday-Friday, outside leave.
 
-let zone = TimeZone(identifier: "Asia/Jakarta")!
+let zone = TimeZone.autoupdatingCurrent // follows the phone, including travel
 
 let calendar: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
@@ -88,5 +88,5 @@ func statusText(_ settings: Settings, _ now: Date) -> String {
 }
 
 func slotText(_ slot: Slot) -> String {
-    return "\(slot.kind) · \(dayFormatter.string(from: slot.time)), \(clockFormatter.string(from: slot.time)) WIB"
+    return "\(slot.kind) · \(dayFormatter.string(from: slot.time)), \(clockFormatter.string(from: slot.time))"
 }

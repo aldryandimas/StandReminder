@@ -1,7 +1,7 @@
 # StandReminder
 
 A stand/sit reminder for macOS (menu bar), Android (app + home screen widget) and iOS.
-It reminds you to stand up at minute :05 and sit down at minute :15, 09:05–17:15 WIB, Monday–Friday, outside leave.
+It reminds you to stand up at minute :05 and sit down at minute :15, 09:05–17:15 in your local time zone, Monday–Friday, outside leave.
 
 The macOS menu bar title shows a countdown, for example "🧍 sit 7m". There is no Dock icon.
 
@@ -59,7 +59,7 @@ so open the app every few days. Reminders are plain notifications, so they do no
 
 ## Notes
 
-- The schedule is fixed to the Asia/Jakarta time zone (WIB) on all platforms.
+- The schedule follows the device's time zone. If you travel, reminders move with you.
 - Initial leave dates in the macOS and Android code are placeholders. Change or remove them before use.
 
 ## Rebuild with Claude Code

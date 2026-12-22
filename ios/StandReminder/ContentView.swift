@@ -35,7 +35,7 @@ struct ContentView: View {
                         Text("Next: \(slotText(slots[0]))")
                         if slots.count > 1 { Text("After that: \(slotText(slots[1]))") }
                     }
-                    Text("Schedule: Monday-Friday, \(String(format: "%02d:05-%02d:15", settings.startHour, settings.endHour)) WIB (stand :05, sit :15)")
+                    Text("Schedule: Monday-Friday, \(String(format: "%02d:05-%02d:15", settings.startHour, settings.endHour)) (stand :05, sit :15)")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }

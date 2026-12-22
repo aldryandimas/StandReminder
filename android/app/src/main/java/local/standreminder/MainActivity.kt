@@ -72,7 +72,7 @@ class MainActivity : Activity() {
             val after = nextSlot(settings, next.time)
             if (after != null) column.addView(text("After that: ${slotText(after)}"))
         }
-        column.addView(text("Schedule: Monday-Friday, %02d:05-%02d:15 WIB (stand :05, sit :15)".format(settings.startHour, settings.endHour)))
+        column.addView(text("Schedule: Monday-Friday, %02d:05-%02d:15 (stand :05, sit :15)".format(settings.startHour, settings.endHour)))
 
         column.addView(button(if (settings.paused) "Resume reminders" else "Pause reminders") {
             settings.paused = !settings.paused
