@@ -46,7 +46,7 @@ struct ContentView: View {
                     }
                     Text(t("schedule_long", ["start": String(format: "%02d:%02d", settings.startHour, settings.startMinute),
                                            "end": String(format: "%02d:%02d", settings.endHour, settings.endMinute),
-                                           "every": String(settings.intervalMinutes), "stand": String(settings.standMinutes)]))
+                                           "sit": String(settings.sitMinutes), "stand": String(settings.standMinutes)]))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -66,12 +66,9 @@ struct ContentView: View {
         Section(t("work_hours_title")) {
             timePicker(t("start"), hour: $settings.startHour, minute: $settings.startMinute)
             timePicker(t("end"), hour: $settings.endHour, minute: $settings.endMinute)
-            Stepper("\(t("every_minutes")): \(settings.intervalMinutes)", value: $settings.intervalMinutes, in: 5...240, step: 5)
-                .onChange(of: settings.intervalMinutes) { interval in
-                    if settings.standMinutes >= interval { settings.standMinutes = interval - 1 }
-                    rescheduleNotifications(settings)
-                }
-            Stepper("\(t("stand_minutes")): \(settings.standMinutes)", value: $settings.standMinutes, in: 1...(settings.intervalMinutes - 1))
+            Stepper("\(t("sit_minutes")): \(settings.sitMinutes)", value: $settings.sitMinutes, in: 5...240, step: 5)
+                .onChange(of: settings.sitMinutes) { _ in rescheduleNotifications(settings) }
+            Stepper("\(t("stand_minutes")): \(settings.standMinutes)", value: $settings.standMinutes, in: 1...60)
                 .onChange(of: settings.standMinutes) { _ in rescheduleNotifications(settings) }
         }
         // Keep the end after the start: the one that was not just changed moves along.

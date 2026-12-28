@@ -25,7 +25,7 @@ A tiny app that nudges you to stand up every so often and sit back down a few mi
 
 ## ✨ What it does
 
-- 🔔 **Stand up, then sit down.** One notification each. You set how often (default every 60 minutes) and how long you stand (default 10 minutes). The first stand comes one interval after your work start, so if you start at 10:00 the first stand is at 11:00 (start 10:30 and it is 11:30).
+- 🔔 **Stand up, then sit down.** One notification each. You set how long you sit (default 60 minutes) and how long you stand (default 10 minutes). If you start at 10:00, you stand at 11:00, sit at 11:10, and stand again at 12:10.
 - ⏳ **Live countdown ring.** See how long until the next stand or sit, at a glance.
 - 📅 **Knows your days off.** Weekends are skipped. Add leave and holidays and it stays quiet.
 - 🌍 **Follows your time zone.** Travel and the reminders move with you.
@@ -38,7 +38,7 @@ A tiny app that nudges you to stand up every so often and sit back down a few mi
 | Where it lives | Menu bar icon | App + home screen widget | App |
 | Countdown | ✅ | ✅ | ❌ (notifications only) |
 | Leave / holidays | ✅ | ✅ | ✅ |
-| Schedule (hours, interval, stand time), pause, test notification | ✅ | ✅ | ✅ |
+| Schedule (hours, sit time, stand time), pause, test notification | ✅ | ✅ | ✅ |
 
 ---
 
@@ -245,7 +245,7 @@ If you use Claude Code, run `claude` in this folder and ask: *"Build this app an
 
 ## 🧩 How it works
 
-- **Schedule:** the first stand is one interval after your start hour, then one stand every interval (and a sit when the stand time is over), until your end hour, Monday to Friday, skipping leave. A stand is only planned if its sit still fits before the end hour. The time zone is the device's, read live.
+- **Schedule:** from your start hour you sit for the sit time, then stand for the stand time, and repeat until your end hour, Monday to Friday, skipping leave. A stand is only planned if its sit still fits before the end hour. The time zone is the device's, read live.
 - **macOS:** a menu bar app (AppKit + SwiftUI) that checks the clock every 15 seconds and sends notifications through the system notification center. One Swift file, `StandReminder.swift`.
 - **Android:** reminders use `AlarmManager`, the countdown uses a `Chronometer`, and the widget redraws once a minute. Alarms do not wake the phone just to move the widget ring, so there is no extra battery drain.
 - **iOS:** local notifications only, rescheduled whenever you open the app.

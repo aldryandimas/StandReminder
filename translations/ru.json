@@ -19,7 +19,7 @@
   "next_line": "Далее: {slot}",
   "after_line": "Потом: {slot}",
   "schedule_short": "Пн–Пт, {start}–{end}",
-  "schedule_long": "Расписание: понедельник–пятница, {start}–{end}, стоять {stand} мин каждые {every} мин",
+  "schedule_long": "Расписание: понедельник–пятница, {start}–{end}, сидеть {sit} мин, затем стоять {stand} мин",
   "leave_title": "Отпуск / праздники",
   "leave_none": "Пока нет",
   "leave_range": "{from} — {to}",
@@ -57,7 +57,6 @@
   "language_system": "Как в системе",
   "language_add": "Добавить файл языка…",
   "language_add_failed": "Этот файл не является допустимым файлом языка",
-  "every_minutes": "Каждые (мин)",
-  "stand_minutes": "Стоять (мин)",
-  "error_intervals": "Время стояния должно быть короче интервала между подъёмами"
+  "sit_minutes": "Сидеть (мин)",
+  "stand_minutes": "Стоять (мин)"
 }

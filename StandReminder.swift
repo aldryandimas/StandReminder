@@ -122,7 +122,7 @@ let defaultStartHour = 9
 let defaultEndHour = 17
 let defaultStartMinute = 0
 let defaultEndMinute = 0
-let defaultIntervalMinutes = 60 // time between the start of two stands
+let defaultSitMinutes = 60 // how long you sit between two stands
 let defaultStandMinutes = 10 // how long each stand lasts
 
 // MARK: - View
@@ -400,8 +400,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         get { UserDefaults.standard.object(forKey: "endMinute") as? Int ?? defaultEndMinute }
         set { UserDefaults.standard.set(newValue, forKey: "endMinute") }
     }
-    var intervalMinutes: Int {
-        get { UserDefaults.standard.object(forKey: "intervalMinutes") as? Int ?? defaultIntervalMinutes }
+    // The saved key keeps its old name, so existing settings survive.
+    var sitMinutes: Int {
+        get { UserDefaults.standard.object(forKey: "intervalMinutes") as? Int ?? defaultSitMinutes }
         set { UserDefaults.standard.set(newValue, forKey: "intervalMinutes") }
     }
     var standMinutes: Int {
@@ -473,7 +474,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// Stand and sit times of one day, in order. The first stand comes one interval after work starts.
+    /// Stand and sit times of one day, in order. You sit for the sit time, then stand, and so on from work start.
     /// A stand is only planned when its sit still fits before work ends.
     func workWindow(on day: Date) -> (start: Date, end: Date)? {
         guard let start = cal.date(bySettingHour: startHour, minute: startMinute, second: 0, of: day),
@@ -484,14 +485,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func slots(on day: Date) -> [Slot] {
         guard let window = workWindow(on: day) else { return [] }
         let workStart = window.start, workEnd = window.end
-        let interval = TimeInterval(intervalMinutes * 60)
+        let sitLength = TimeInterval(sitMinutes * 60)
         let standLength = TimeInterval(standMinutes * 60)
         var result: [Slot] = []
-        var stand = workStart.addingTimeInterval(interval)
+        var stand = workStart.addingTimeInterval(sitLength)
         while stand.addingTimeInterval(standLength) <= workEnd {
             result.append(Slot(time: stand, isStand: true))
             result.append(Slot(time: stand.addingTimeInterval(standLength), isStand: false))
-            stand = stand.addingTimeInterval(interval)
+            stand = stand.addingTimeInterval(standLength + sitLength)
         }
         return result
     }
@@ -722,20 +723,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func editWorkHours() {
         let start = makeTimeControl(hour: startHour, minute: startMinute)
         let end = makeTimeControl(hour: endHour, minute: endMinute)
-        let every = makeMinutesField(intervalMinutes), stand = makeMinutesField(standMinutes)
+        let sit = makeMinutesField(sitMinutes), stand = makeMinutesField(standMinutes)
         let rows = [labeledRow(t("start"), start.view), labeledRow(t("end"), end.view),
-                    labeledRow(t("every_minutes"), every), labeledRow(t("stand_minutes"), stand)]
+                    labeledRow(t("sit_minutes"), sit), labeledRow(t("stand_minutes"), stand)]
         guard askUser(title: t("work_hours_title"), rows: rows) else { return }
         let startTotal = start.hour.indexOfSelectedItem * 60 + start.minute.indexOfSelectedItem
         let endTotal = end.hour.indexOfSelectedItem * 60 + end.minute.indexOfSelectedItem
         if startTotal >= endTotal { NSSound.beep(); return }
-        guard let newInterval = Int(every.stringValue), let newStand = Int(stand.stringValue),
-              newStand >= 1, newStand < newInterval else { NSSound.beep(); return }
+        guard let newSit = Int(sit.stringValue), let newStand = Int(stand.stringValue),
+              newSit >= 1, newStand >= 1 else { NSSound.beep(); return }
         startHour = start.hour.indexOfSelectedItem
         startMinute = start.minute.indexOfSelectedItem
         endHour = end.hour.indexOfSelectedItem
         endMinute = end.minute.indexOfSelectedItem
-        intervalMinutes = newInterval
+        sitMinutes = newSit
         standMinutes = newStand
         tick()
     }

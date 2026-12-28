@@ -19,7 +19,7 @@
   "next_line": "Berikutnya: {slot}",
   "after_line": "Setelahnya: {slot}",
   "schedule_short": "Sen–Jum, {start}–{end}",
-  "schedule_long": "Jadwal: Senin-Jumat, {start}-{end}, berdiri {stand} menit setiap {every} menit",
+  "schedule_long": "Jadwal: Senin-Jumat, {start}-{end}, duduk {sit} menit, lalu berdiri {stand} menit",
   "leave_title": "Cuti / tanggal merah",
   "leave_none": "Belum ada",
   "leave_range": "{from} s/d {to}",
@@ -57,7 +57,6 @@
   "language_system": "Bawaan sistem",
   "language_add": "Tambah file bahasa…",
   "language_add_failed": "File itu bukan file bahasa yang valid",
-  "every_minutes": "Setiap (menit)",
-  "stand_minutes": "Berdiri (menit)",
-  "error_intervals": "Lama berdiri harus lebih pendek dari jarak antar berdiri"
+  "sit_minutes": "Duduk (menit)",
+  "stand_minutes": "Berdiri (menit)"
 }

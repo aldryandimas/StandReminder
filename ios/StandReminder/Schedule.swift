@@ -1,7 +1,7 @@
 import Foundation
 
-// Same schedule rules as the macOS and Android versions: the first stand comes one interval
-// after work starts, then one every interval, Monday-Friday, outside leave.
+// Same schedule rules as the macOS and Android versions: you sit for the sit time, then stand,
+// and so on from work start, Monday-Friday, outside leave.
 
 let zone = TimeZone.autoupdatingCurrent // follows the phone, including travel
 
@@ -39,7 +39,8 @@ final class Settings: ObservableObject {
     @Published var endHour: Int { didSet { defaults.set(endHour, forKey: "endHour") } }
     @Published var startMinute: Int { didSet { defaults.set(startMinute, forKey: "startMinute") } }
     @Published var endMinute: Int { didSet { defaults.set(endMinute, forKey: "endMinute") } }
-    @Published var intervalMinutes: Int { didSet { defaults.set(intervalMinutes, forKey: "intervalMinutes") } } // start of one stand to the next
+    // The saved key keeps its old name, so existing settings survive.
+    @Published var sitMinutes: Int { didSet { defaults.set(sitMinutes, forKey: "intervalMinutes") } } // how long you sit between two stands
     @Published var standMinutes: Int { didSet { defaults.set(standMinutes, forKey: "standMinutes") } } // how long each stand lasts
     // Leave/holidays: "yyyy-MM-dd|yyyy-MM-dd" (inclusive).
     @Published var leaves: [String] { didSet { defaults.set(leaves, forKey: "leaves") } }
@@ -51,7 +52,7 @@ final class Settings: ObservableObject {
         endHour = defaults.object(forKey: "endHour") as? Int ?? 17
         startMinute = defaults.object(forKey: "startMinute") as? Int ?? 0
         endMinute = defaults.object(forKey: "endMinute") as? Int ?? 0
-        intervalMinutes = defaults.object(forKey: "intervalMinutes") as? Int ?? 60
+        sitMinutes = defaults.object(forKey: "intervalMinutes") as? Int ?? 60
         standMinutes = defaults.object(forKey: "standMinutes") as? Int ?? 10
         leaves = defaults.stringArray(forKey: "leaves") ?? []
     }
@@ -74,19 +75,19 @@ func workWindow(_ settings: Settings, on day: Date) -> (start: Date, end: Date)?
     return (start, end)
 }
 
-/// Stand and sit times of one day, in order. The first stand comes one interval after work starts.
+/// Stand and sit times of one day, in order. You sit for the sit time, then stand, and so on from work start.
 /// A stand is only planned when its sit still fits before work ends.
 func daySlots(_ settings: Settings, on day: Date) -> [Slot] {
     guard let window = workWindow(settings, on: day) else { return [] }
     let workStart = window.start, workEnd = window.end
-    let interval = TimeInterval(settings.intervalMinutes * 60)
+    let sitLength = TimeInterval(settings.sitMinutes * 60)
     let standLength = TimeInterval(settings.standMinutes * 60)
     var slots: [Slot] = []
-    var stand = workStart.addingTimeInterval(interval)
+    var stand = workStart.addingTimeInterval(sitLength)
     while stand.addingTimeInterval(standLength) <= workEnd {
         slots.append(Slot(time: stand, isStand: true))
         slots.append(Slot(time: stand.addingTimeInterval(standLength), isStand: false))
-        stand = stand.addingTimeInterval(interval)
+        stand = stand.addingTimeInterval(standLength + sitLength)
     }
     return slots
 }

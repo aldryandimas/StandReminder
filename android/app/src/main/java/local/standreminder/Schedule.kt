@@ -17,7 +17,7 @@ val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 val DEFAULT_LEAVES = listOf("2026-12-21|2026-12-25", "2026-12-31|2027-01-01")
 const val DEFAULT_START_HOUR = 9
 const val DEFAULT_END_HOUR = 17
-const val DEFAULT_INTERVAL_MINUTES = 60 // time between the start of two stands
+const val DEFAULT_SIT_MINUTES = 60 // how long you sit between two stands
 const val DEFAULT_STAND_MINUTES = 10 // how long each stand lasts
 
 class Slot(val time: ZonedDateTime, val isStand: Boolean) {
@@ -51,8 +51,9 @@ class Settings(val context: Context) {
         get() = prefs.getInt("endMinute", 0)
         set(value) { prefs.edit().putInt("endMinute", value).apply() }
 
-    var intervalMinutes: Int
-        get() = prefs.getInt("intervalMinutes", DEFAULT_INTERVAL_MINUTES)
+    // The saved key keeps its old name, so existing settings survive.
+    var sitMinutes: Int
+        get() = prefs.getInt("intervalMinutes", DEFAULT_SIT_MINUTES)
         set(value) { prefs.edit().putInt("intervalMinutes", value).apply() }
 
     var standMinutes: Int
@@ -82,19 +83,19 @@ fun workStart(settings: Settings, date: LocalDate): ZonedDateTime = date.atTime(
 fun workEnd(settings: Settings, date: LocalDate): ZonedDateTime = date.atTime(settings.endHour, settings.endMinute).atZone(ZONE)
 
 /**
- * Stand and sit times of one day, in order. The first stand comes one interval after work starts.
+ * Stand and sit times of one day, in order. You sit for the sit time, then stand, and so on from work start.
  * A stand is only planned when its sit still fits before work ends.
  */
 fun daySlots(settings: Settings, date: LocalDate): List<Slot> {
     val workEnd = workEnd(settings, date)
-    val interval = settings.intervalMinutes.toLong()
+    val sitLength = settings.sitMinutes.toLong()
     val standLength = settings.standMinutes.toLong()
     val slots = mutableListOf<Slot>()
-    var stand = workStart(settings, date).plusMinutes(interval)
+    var stand = workStart(settings, date).plusMinutes(sitLength)
     while (!stand.plusMinutes(standLength).isAfter(workEnd)) {
         slots.add(Slot(stand, true))
         slots.add(Slot(stand.plusMinutes(standLength), false))
-        stand = stand.plusMinutes(interval)
+        stand = stand.plusMinutes(standLength + sitLength)
     }
     return slots
 }

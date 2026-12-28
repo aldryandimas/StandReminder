@@ -19,7 +19,7 @@
   "next_line": "下一次：{slot}",
   "after_line": "之后：{slot}",
   "schedule_short": "周一至周五 {start}–{end}",
-  "schedule_long": "安排：周一至周五，{start}-{end}，每 {every} 分钟站立 {stand} 分钟",
+  "schedule_long": "安排：周一至周五，{start}-{end}，坐 {sit} 分钟后站立 {stand} 分钟",
   "leave_title": "休假 / 节假日",
   "leave_none": "暂无",
   "leave_range": "{from} 至 {to}",
@@ -57,7 +57,6 @@
   "language_system": "跟随系统",
   "language_add": "添加语言文件…",
   "language_add_failed": "该文件不是有效的语言文件",
-  "every_minutes": "每隔（分钟）",
-  "stand_minutes": "站立（分钟）",
-  "error_intervals": "站立时间必须短于两次站立之间的间隔"
+  "sit_minutes": "坐着（分钟）",
+  "stand_minutes": "站立（分钟）"
 }

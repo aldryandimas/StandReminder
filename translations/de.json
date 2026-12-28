@@ -19,7 +19,7 @@
   "next_line": "Als Nächstes: {slot}",
   "after_line": "Danach: {slot}",
   "schedule_short": "Mo–Fr, {start}–{end}",
-  "schedule_long": "Zeitplan: Montag–Freitag, {start}–{end}, alle {every} Min. {stand} Min. stehen",
+  "schedule_long": "Zeitplan: Montag–Freitag, {start}–{end}, {sit} Min. sitzen, dann {stand} Min. stehen",
   "leave_title": "Urlaub / Feiertage",
   "leave_none": "Noch keine",
   "leave_range": "{from} bis {to}",
@@ -57,7 +57,6 @@
   "language_system": "Systemstandard",
   "language_add": "Sprachdatei hinzufügen…",
   "language_add_failed": "Diese Datei ist keine gültige Sprachdatei",
-  "every_minutes": "Alle (Min.)",
-  "stand_minutes": "Stehen (Min.)",
-  "error_intervals": "Die Stehzeit muss kürzer sein als der Abstand zwischen zwei Stehphasen"
+  "sit_minutes": "Sitzen (Min.)",
+  "stand_minutes": "Stehen (Min.)"
 }

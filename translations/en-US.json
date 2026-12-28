@@ -19,7 +19,7 @@
   "next_line": "Next: {slot}",
   "after_line": "After that: {slot}",
   "schedule_short": "Mon–Fri, {start}–{end}",
-  "schedule_long": "Schedule: Monday-Friday, {start}-{end}, stand for {stand} min every {every} min",
+  "schedule_long": "Schedule: Monday-Friday, {start}-{end}, sit {sit} min, then stand {stand} min",
   "leave_title": "Leave / holidays",
   "leave_none": "None yet",
   "leave_range": "{from} to {to}",
@@ -57,7 +57,6 @@
   "language_system": "System default",
   "language_add": "Add language file…",
   "language_add_failed": "That file is not a valid language file",
-  "every_minutes": "Every (min)",
-  "stand_minutes": "Stand (min)",
-  "error_intervals": "The stand time must be shorter than the time between stands"
+  "sit_minutes": "Sit (min)",
+  "stand_minutes": "Stand (min)"
 }

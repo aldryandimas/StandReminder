@@ -335,13 +335,13 @@ class MainActivity : Activity() {
         val startMinute = twoDigitPicker(59, settings.startMinute)
         val endHour = twoDigitPicker(23, settings.endHour)
         val endMinute = twoDigitPicker(59, settings.endMinute)
-        val every = numberPicker(1, 240, settings.intervalMinutes)
+        val sit = numberPicker(1, 240, settings.sitMinutes)
         val stand = numberPicker(1, 60, settings.standMinutes)
 
         val minutesRow = LinearLayout(this)
         minutesRow.gravity = android.view.Gravity.CENTER
-        minutesRow.addView(dialogLabel(translate("every_minutes")))
-        minutesRow.addView(every)
+        minutesRow.addView(dialogLabel(translate("sit_minutes")))
+        minutesRow.addView(sit)
         minutesRow.addView(dialogLabel(translate("stand_minutes")))
         minutesRow.addView(stand)
 
@@ -359,14 +359,12 @@ class MainActivity : Activity() {
                 val endTotal = endHour.value * 60 + endMinute.value
                 if (startTotal >= endTotal) {
                     Toast.makeText(this, translate("error_hours"), Toast.LENGTH_SHORT).show()
-                } else if (stand.value >= every.value) {
-                    Toast.makeText(this, translate("error_intervals"), Toast.LENGTH_SHORT).show()
                 } else {
                     settings.startHour = startHour.value
                     settings.startMinute = startMinute.value
                     settings.endHour = endHour.value
                     settings.endMinute = endMinute.value
-                    settings.intervalMinutes = every.value
+                    settings.sitMinutes = sit.value
                     settings.standMinutes = stand.value
                     changed()
                 }
