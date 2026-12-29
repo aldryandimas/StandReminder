@@ -182,7 +182,6 @@ struct RingView: View {
             }
         }
         .frame(width: 210, height: 210)
-        .animation(.linear(duration: 1), value: snapshot.progress)
     }
 }
 
@@ -370,7 +369,7 @@ struct PopoverView: View {
 
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNUserNotificationCenterDelegate {
     var item: NSStatusItem!
     var timer: Timer?
     let popover = NSPopover()
@@ -435,14 +434,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
 
-        let hosting = NSHostingController(rootView: PopoverView(app: self))
-        hosting.sizingOptions = .preferredContentSize
-        popover.contentViewController = hosting
+        popover.delegate = self
         popover.behavior = .transient
         popover.appearance = NSAppearance(named: .darkAqua)
 
         tick()
         let t = Timer(timeInterval: 15, repeats: true) { [weak self] _ in self?.tick() }
+        t.tolerance = 5 // lets macOS wake the Mac once for several timers
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -451,9 +449,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if popover.isShown {
             popover.performClose(nil)
         } else if let button = item.button {
+            let hosting = NSHostingController(rootView: PopoverView(app: self))
+            hosting.sizingOptions = .preferredContentSize
+            popover.contentViewController = hosting
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
+    }
+
+    // A closed popover would keep redrawing its content every second, so throw it away.
+    func popoverDidClose(_ notification: Notification) {
+        popover.contentViewController = nil
     }
 
     func closePopoverThen(_ action: @escaping () -> Void) {
